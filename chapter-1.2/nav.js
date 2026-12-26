@@ -136,7 +136,7 @@
       var colabHref = COLAB_BASE + notebook.file;
       html += '<a class="side-link has-tooltip" href="' + colabHref + '" target="_blank" rel="noopener" data-tooltip="Open directly in Google Colab"><span class="side-num">colab</span><span><span class="side-title">' + notebook.title + "</span></span><span></span></a>";
     });
-    html += '<p class="side-foot">Default notebooks run in mock mode without an API key. Add <span class="mono">OPENAI_API_KEY</span> in Colab to switch to a real LLM.</p>';
+    html += '<p class="side-foot">Notebooks 1–2 use <span class="mono">OPENAI_API_KEY</span> in Colab Secrets; Notebooks 3–5 run pure Python with no key.</p>';
     sidebar.innerHTML = html;
   }
   renderSidebar();

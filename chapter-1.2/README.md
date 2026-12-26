@@ -37,11 +37,9 @@ Located in `colabs/`:
 
 ### Run in Colab
 
-1. Open [Google Colab](https://colab.research.google.com/).
-2. Choose `File → Upload notebook` and upload one of the `.ipynb` files.
-3. Run cells from top to bottom.
-4. By default, notebooks run in **mock mode** and need no API key.
-5. Optional real API mode: add `OPENAI_API_KEY` in Colab Secrets (or environment) and optionally `OPENAI_MODEL`. Provider APIs differ; adapt the call shape to your provider.
+1. Open [Google Colab](https://colab.research.google.com/) (or click **Notebook** in the roadmap app).
+2. Run cells from top to bottom.
+3. Notebooks 1–2 use `OPENAI_API_KEY` in Colab Secrets; Notebooks 3–5 are pure Python and require no API key.
 
 ## Interview questions
 
