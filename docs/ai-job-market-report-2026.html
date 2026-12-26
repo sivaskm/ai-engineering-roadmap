@@ -1,0 +1,1255 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Job Market Report 2026 | US Snapshot</title>
+  <meta name="description" content="A December 2026 analysis of AI-related job openings in the United States, with live posting counts, growth signals, pay ranges and skills.">
+  <script>document.documentElement.classList.add('js');</script>
+  <style>
+    :root {
+      --paper: #f3efe5;
+      --paper-2: #e9e2d4;
+      --paper-3: #dfd6c5;
+      --ink: #1b1a17;
+      --ink-2: #3f3b34;
+      --muted: #5d574d;
+      --rule: #d2c8b7;
+      --rule-strong: #b5aa97;
+      --core: #b83d1e;
+      --core-fill: #c74a28;
+      --data: #1c665c;
+      --data-fill: #24766b;
+      --applied: #7f5708;
+      --applied-fill: #b37b18;
+      --strategy: #55606e;
+      --strategy-fill: #647182;
+      --display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      --sans: "Aptos", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      --max: 1360px;
+      --pad: 48px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    ::selection { background: var(--ink); color: var(--paper); }
+    a { color: var(--core); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:hover { color: var(--ink); }
+    a:focus-visible, button:focus-visible {
+      outline: 2px dashed var(--core);
+      outline-offset: 3px;
+    }
+    button { font: inherit; color: inherit; }
+    h1, h2, h3, p, figure, ol, ul { margin-top: 0; }
+    [hidden] { display: none !important; }
+    .skip {
+      position: absolute;
+      left: 16px;
+      top: -64px;
+      z-index: 10;
+      background: var(--ink);
+      color: var(--paper);
+      padding: 10px 14px;
+      text-decoration: none;
+    }
+    .skip:focus { top: 16px; }
+    .wrap { width: min(100%, var(--max)); margin: 0 auto; padding-left: var(--pad); padding-right: var(--pad); }
+    .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); }
+
+    /* Masthead */
+    .topline {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .brand {
+      font-family: var(--display);
+      font-size: 1.15rem;
+      color: var(--ink);
+      text-decoration: none;
+      letter-spacing: -0.01em;
+    }
+    .brand:hover { color: var(--core); }
+    .topmeta {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      text-align: right;
+    }
+    .masthead { padding: 64px 0 0; }
+    .mast-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.75fr);
+      gap: 64px;
+      align-items: start;
+    }
+    h1 {
+      max-width: 15ch;
+      margin: 0 0 24px;
+      font-family: var(--display);
+      font-size: clamp(2.7rem, 5.9vw, 5.25rem);
+      font-weight: 500;
+      line-height: 0.98;
+      letter-spacing: -0.045em;
+    }
+    .deck {
+      max-width: 64ch;
+      margin-bottom: 20px;
+      font-size: 1.16rem;
+      line-height: 1.6;
+      color: var(--ink-2);
+    }
+    .byline {
+      max-width: 74ch;
+      margin: 0;
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      line-height: 1.65;
+      color: var(--muted);
+    }
+    .mast-aside {
+      border-left: 1px solid var(--rule);
+      padding-left: 32px;
+    }
+    .aside-title {
+      margin-bottom: 20px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .aside-list { list-style: none; margin: 0; padding: 0; }
+    .aside-list li {
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 12px;
+      padding: 0 0 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--rule);
+      font-size: 0.93rem;
+      line-height: 1.5;
+    }
+    .aside-list li:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 0; }
+    .aside-index { font-family: var(--mono); font-size: 0.7rem; color: var(--core); line-height: 1.9; }
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin: 56px 0 0;
+      border-top: 1px solid var(--ink);
+      border-bottom: 1px solid var(--ink);
+    }
+    .metric {
+      padding: 20px 24px 22px;
+      border-left: 1px solid var(--rule-strong);
+    }
+    .metric:first-child { border-left: 0; padding-left: 0; }
+    .metric:last-child { padding-right: 0; }
+    .metric-value {
+      display: block;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+      font-size: clamp(1.55rem, 2.6vw, 2.35rem);
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+    }
+    .metric-label { display: block; margin-bottom: 5px; font-size: 0.8rem; font-weight: 700; line-height: 1.35; }
+    .metric-note { display: block; font-size: 0.74rem; line-height: 1.45; color: var(--muted); }
+
+    .navline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 28px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .navline a {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      color: var(--ink-2);
+      text-decoration: none;
+    }
+    .navline a:hover { color: var(--core); text-decoration: underline; }
+
+    /* Sections */
+    .section { padding: 72px 0; border-bottom: 1px solid var(--rule); scroll-margin-top: 16px; }
+    .section-head {
+      display: grid;
+      grid-template-columns: 72px minmax(0, 1fr);
+      gap: 24px;
+      margin-bottom: 36px;
+    }
+    .section-num {
+      padding-top: 10px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      color: var(--core);
+    }
+    h2 {
+      max-width: 24ch;
+      margin-bottom: 14px;
+      font-family: var(--display);
+      font-size: clamp(2rem, 3.8vw, 3.25rem);
+      font-weight: 500;
+      line-height: 1.04;
+      letter-spacing: -0.035em;
+    }
+    .lede {
+      max-width: 72ch;
+      margin-bottom: 0;
+      font-size: 1.05rem;
+      line-height: 1.65;
+      color: var(--ink-2);
+    }
+    h3 {
+      margin-bottom: 8px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+    .section-body { padding-left: 96px; }
+
+    /* Opening chart */
+    .chart-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.62fr) minmax(260px, 0.68fr);
+      gap: 48px;
+      align-items: start;
+    }
+    .chart-top {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 16px;
+    }
+    .chart-top p { margin-bottom: 0; font-size: 0.78rem; color: var(--muted); }
+    .chart-controls {
+      display: flex;
+      gap: 0;
+      border: 1px solid var(--rule-strong);
+      flex: 0 0 auto;
+    }
+    .chart-controls button {
+      min-height: 44px;
+      padding: 8px 13px;
+      border: 0;
+      border-left: 1px solid var(--rule-strong);
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.78rem;
+      font-weight: 600;
+      line-height: 1.25;
+    }
+    .chart-controls button:first-child { border-left: 0; }
+    .chart-controls button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .chart-controls button:hover:not([aria-pressed="true"]) { background: var(--paper-2); }
+    .chart-status { margin: 0 0 12px; font-size: 0.76rem; color: var(--muted); }
+    .rank-chart { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--ink); }
+    .rank-row {
+      display: grid;
+      grid-template-columns: minmax(180px, 1.2fr) minmax(180px, 1.85fr) 66px;
+      gap: 16px;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .rank-role { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+    .rank-index { flex: 0 0 20px; padding-top: 2px; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); }
+    .rank-name { display: block; font-size: 0.92rem; font-weight: 700; line-height: 1.3; }
+    .rank-cat { display: block; margin-top: 3px; font-size: 0.69rem; line-height: 1.35; color: var(--muted); }
+    .rank-cat::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 6px;
+      background: var(--cat-color);
+      vertical-align: 0.02em;
+    }
+    .cat-core { --cat-color: var(--core-fill); }
+    .cat-data { --cat-color: var(--data-fill); }
+    .cat-applied { --cat-color: var(--applied-fill); }
+    .cat-strategy { --cat-color: var(--strategy-fill); }
+    .rank-bar { height: 11px; overflow: hidden; background: var(--paper-2); }
+    .rank-fill {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--cat-color, var(--ink));
+      transform: scaleX(var(--pct, 0));
+      transform-origin: left center;
+      transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .rank-value { font-family: var(--mono); font-size: 0.86rem; text-align: right; white-space: nowrap; }
+    .chart-note { margin: 16px 0 0; padding-left: 16px; border-left: 2px solid var(--rule-strong); font-size: 0.77rem; line-height: 1.6; color: var(--muted); }
+    .chart-rail { border-left: 1px solid var(--rule); padding-left: 32px; }
+    .rail-block { margin-bottom: 28px; }
+    .rail-block:last-child { margin-bottom: 0; }
+    .legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+    .legend li { display: flex; align-items: baseline; gap: 10px; font-size: 0.83rem; line-height: 1.4; }
+    .swatch { flex: 0 0 9px; width: 9px; height: 9px; display: inline-block; }
+    .swatch-core { background: var(--core-fill); }
+    .swatch-data { background: var(--data-fill); }
+    .swatch-applied { background: var(--applied-fill); }
+    .swatch-strategy { background: var(--strategy-fill); }
+    .rail-block p { margin-bottom: 0; font-size: 0.84rem; line-height: 1.55; color: var(--ink-2); }
+    .rail-list { margin: 0; padding: 0; list-style: none; }
+    .rail-list li { padding: 12px 0; border-top: 1px solid var(--rule); font-size: 0.84rem; line-height: 1.52; color: var(--ink-2); }
+    .rail-list li:last-child { border-bottom: 1px solid var(--rule); }
+    .rail-list strong { color: var(--ink); }
+
+    /* Full table */
+    .table-block { margin-top: 56px; }
+    .table-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 16px; }
+    .table-head p { margin: 0; max-width: 62ch; font-size: 0.8rem; color: var(--muted); }
+    .filter-toolbar { display: flex; flex-wrap: wrap; gap: 0; margin-bottom: 14px; border: 1px solid var(--rule-strong); width: fit-content; max-width: 100%; }
+    .js-only { display: none; }
+    .js .js-only { display: flex; }
+    .filter-toolbar button {
+      min-height: 44px;
+      padding: 8px 12px;
+      border: 0;
+      border-left: 1px solid var(--rule-strong);
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-align: left;
+    }
+    .filter-toolbar button:first-child { border-left: 0; }
+    .filter-toolbar button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+    .filter-toolbar button:hover:not([aria-pressed="true"]) { background: var(--paper-2); }
+    .table-count { margin: 0 0 10px; font-family: var(--mono); font-size: 0.7rem; color: var(--muted); }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    .data-table th {
+      padding: 11px 10px;
+      border-bottom: 2px solid var(--ink);
+      text-align: left;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .data-table th.num, .data-table td.num { text-align: right; }
+    .data-table td { padding: 10px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.4; }
+    .data-table tbody tr:hover { background: rgba(223, 214, 197, 0.38); }
+    .data-table .role-cell { font-weight: 700; }
+    .data-table .cat-cell { white-space: nowrap; color: var(--ink-2); }
+    .data-table .cat-cell::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 7px;
+      background: var(--cat-color);
+    }
+    .table-foot { margin: 14px 0 0; font-size: 0.76rem; line-height: 1.55; color: var(--muted); }
+
+    /* Growth section */
+    .two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+    .rule-left { border-left: 1px solid var(--rule); padding-left: 36px; }
+    .small-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; margin-top: 16px; }
+    .small-table th {
+      padding: 9px 8px;
+      border-bottom: 2px solid var(--ink);
+      text-align: left;
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .small-table td { padding: 10px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.4; }
+    .small-table .num { text-align: right; white-space: nowrap; font-family: var(--mono); font-size: 0.78rem; }
+    .small-table .rank-cell { font-family: var(--mono); color: var(--core); }
+    .note { margin: 14px 0 0; font-size: 0.76rem; line-height: 1.55; color: var(--muted); }
+
+    .bar-list { list-style: none; margin: 16px 0 0; padding: 0; border-top: 2px solid var(--ink); }
+    .bar-row {
+      display: grid;
+      grid-template-columns: minmax(140px, 1.2fr) minmax(120px, 1.65fr) 52px;
+      gap: 12px;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .bar-label { font-size: 0.8rem; font-weight: 600; line-height: 1.3; }
+    .bar-label small { display: block; margin-top: 2px; font-size: 0.65rem; font-weight: 400; color: var(--muted); }
+    .bar-track { height: 10px; overflow: hidden; background: var(--paper-2); }
+    .bar-fill {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--bar-color, var(--ink));
+      transform: scaleX(var(--pct, 0));
+      transform-origin: left center;
+    }
+    .bar-value { font-family: var(--mono); font-size: 0.78rem; text-align: right; white-space: nowrap; }
+    .callout {
+      margin-top: 36px;
+      padding: 24px 0 0;
+      border-top: 2px solid var(--ink);
+      display: grid;
+      grid-template-columns: minmax(0, 0.55fr) minmax(0, 1.45fr);
+      gap: 36px;
+      align-items: start;
+    }
+    .callout h3 { font-family: var(--display); font-size: 1.55rem; font-weight: 500; line-height: 1.12; letter-spacing: -0.02em; margin-bottom: 0; }
+    .callout p { margin-bottom: 0; font-size: 0.92rem; line-height: 1.62; color: var(--ink-2); }
+
+    /* Pay and skills */
+    .pay-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(250px, 0.65fr); gap: 48px; align-items: start; }
+    .wage-box { border-left: 1px solid var(--rule); padding-left: 32px; }
+    .big-number { font-family: var(--mono); font-size: clamp(4rem, 7vw, 6rem); line-height: 0.9; letter-spacing: -0.07em; color: var(--core); margin-bottom: 16px; }
+    .wage-box p { font-size: 0.9rem; line-height: 1.58; margin-bottom: 12px; }
+    .wage-box .fine { font-size: 0.74rem; color: var(--muted); margin-bottom: 0; }
+
+    .range-chart { list-style: none; margin: 22px 0 0; padding: 0; border-top: 2px solid var(--ink); }
+    .range-row { padding: 14px 0 12px; border-bottom: 1px solid var(--rule); }
+    .range-head { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; margin-bottom: 8px; }
+    .range-name { font-size: 0.88rem; font-weight: 700; }
+    .range-values { font-family: var(--mono); font-size: 0.76rem; text-align: right; white-space: nowrap; }
+    .range-values span { color: var(--muted); }
+    .range-track { position: relative; height: 18px; background: linear-gradient(to right, transparent 0, transparent calc(100% - 1px), var(--rule) calc(100% - 1px)); border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); }
+    .range-bar { position: absolute; top: 7px; height: 4px; left: var(--left); width: var(--width); background: var(--ink); }
+    .range-mid { position: absolute; top: 3px; width: 11px; height: 11px; left: var(--mid); margin-left: -5px; background: var(--core); transform: rotate(45deg); }
+    .axis { display: flex; justify-content: space-between; margin-top: 5px; font-family: var(--mono); font-size: 0.64rem; color: var(--muted); }
+    .salary-note { margin-top: 14px; }
+
+    .skills-block { margin-top: 56px; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.65fr); gap: 48px; align-items: start; }
+    .skills-notes { border-left: 1px solid var(--rule); padding-left: 32px; }
+    .skills-notes p { font-size: 0.86rem; line-height: 1.58; margin-bottom: 12px; }
+    .skills-notes ul { margin: 0; padding: 0; list-style: none; }
+    .skills-notes li { padding: 11px 0; border-top: 1px solid var(--rule); font-size: 0.82rem; line-height: 1.5; color: var(--ink-2); }
+    .skills-notes li:last-child { border-bottom: 1px solid var(--rule); }
+
+    /* Role fit */
+    .fit-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .fit-table th { padding: 10px 10px; border-bottom: 2px solid var(--ink); text-align: left; font-size: 0.7rem; color: var(--muted); vertical-align: bottom; }
+    .fit-table td { padding: 14px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.48; }
+    .fit-table td:first-child { font-weight: 700; }
+    .fit-table .title-list { font-weight: 600; }
+    .fit-table .count { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
+    .fit-table .caution { color: var(--ink-2); }
+    .search-callout { margin-top: 36px; padding: 24px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 36px; }
+    .search-callout h3 { font-family: var(--display); font-size: 1.5rem; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 0; }
+    .search-callout p { margin-bottom: 10px; font-size: 0.88rem; line-height: 1.6; color: var(--ink-2); }
+    .search-callout p:last-child { margin-bottom: 0; }
+    .query { font-family: var(--mono); font-size: 0.78rem; background: var(--paper-2); padding: 2px 5px; white-space: nowrap; }
+    .flex-note { margin-top: 28px; font-size: 0.84rem; line-height: 1.62; color: var(--ink-2); max-width: 80ch; }
+
+    /* Method */
+    .method-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 56px; align-items: start; }
+    .method-copy p { font-size: 0.88rem; line-height: 1.65; margin-bottom: 14px; color: var(--ink-2); }
+    .method-copy ul { margin: 0; padding: 0; list-style: none; }
+    .method-copy li { padding: 10px 0 10px 18px; border-top: 1px solid var(--rule); position: relative; font-size: 0.82rem; line-height: 1.55; color: var(--ink-2); }
+    .method-copy li::before { content: ""; position: absolute; left: 0; top: 17px; width: 6px; height: 6px; background: var(--core); }
+    .sources { border-top: 2px solid var(--ink); }
+    .source { display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+    .source-num { font-family: var(--mono); font-size: 0.68rem; color: var(--core); padding-top: 3px; }
+    .source-title { display: block; font-size: 0.82rem; font-weight: 700; line-height: 1.4; color: var(--ink); }
+    .source-meta { display: block; margin: 3px 0 4px; font-size: 0.7rem; color: var(--muted); }
+    .source-link { display: block; font-size: 0.7rem; line-height: 1.45; word-break: break-word; color: var(--core); }
+
+    .footer { padding: 24px 0 36px; }
+    .footer-row { display: flex; justify-content: space-between; gap: 24px; align-items: baseline; }
+    .footer p { margin: 0; font-family: var(--mono); font-size: 0.66rem; line-height: 1.6; color: var(--muted); }
+    .footer a { color: var(--ink-2); }
+
+    @media (max-width: 1120px) {
+      :root { --pad: 36px; }
+      .mast-grid { grid-template-columns: 1fr; gap: 36px; }
+      .mast-aside { border-left: 0; border-top: 1px solid var(--rule); padding-left: 0; padding-top: 24px; }
+      .aside-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+      .aside-list li { display: block; border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+      .aside-index { display: block; margin-bottom: 6px; }
+      .chart-layout, .pay-grid, .skills-block { grid-template-columns: 1fr; gap: 36px; }
+      .chart-rail, .wage-box, .skills-notes { border-left: 0; border-top: 1px solid var(--rule); padding-left: 0; padding-top: 24px; }
+      .chart-rail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; }
+      .rail-block { margin-bottom: 0; }
+    }
+
+    @media (max-width: 860px) {
+      :root { --pad: 24px; }
+      .masthead { padding-top: 40px; }
+      .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric { padding: 18px 20px 20px; }
+      .metric:nth-child(odd) { border-left: 0; padding-left: 0; }
+      .metric:nth-child(even) { padding-right: 0; }
+      .metric:nth-child(n+3) { border-top: 1px solid var(--rule-strong); }
+      .section { padding: 56px 0; }
+      .section-head { grid-template-columns: 1fr; gap: 8px; margin-bottom: 24px; }
+      .section-num { padding-top: 0; }
+      .section-body { padding-left: 0; }
+      .two-col, .method-grid { grid-template-columns: 1fr; gap: 36px; }
+      .rule-left { border-left: 0; border-top: 1px solid var(--rule); padding-left: 0; padding-top: 28px; }
+      .table-head { align-items: flex-start; flex-direction: column; gap: 8px; }
+      .callout, .search-callout { grid-template-columns: 1fr; gap: 16px; }
+      .small-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      .small-table, .small-table tbody, .small-table tr, .small-table td { display: block; width: 100%; }
+      .small-table tr { position: relative; padding: 12px 0 12px 34px; border-bottom: 1px solid var(--rule); }
+      .small-table td { padding: 2px 0; border-bottom: 0; text-align: left; }
+      .small-table td::before { content: attr(data-label) ": "; font-family: var(--mono); font-size: 0.64rem; color: var(--muted); }
+      .small-table td.rank-cell { position: absolute; left: 0; top: 12px; font-size: 0.78rem; color: var(--core); }
+      .small-table td.rank-cell::before { display: none; }
+      .small-table td:nth-child(2) { font-size: 0.94rem; }
+      .small-table td:nth-child(2)::before { display: none; }
+      .small-table .num { text-align: left; white-space: normal; }
+      .fit-table thead, .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+      .fit-table, .fit-table tbody, .fit-table tr, .fit-table td,
+      .data-table, .data-table tbody, .data-table tr, .data-table td { display: block; width: 100%; }
+      .fit-table tr, .data-table tr { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+      .fit-table td, .data-table td { display: flex; justify-content: space-between; gap: 16px; padding: 5px 0; border-bottom: 0; text-align: right; }
+      .fit-table td { display: block; text-align: left; }
+      .fit-table td::before, .data-table td::before { content: attr(data-label); flex: 0 0 112px; text-align: left; font-family: var(--mono); font-size: 0.66rem; font-weight: 400; color: var(--muted); }
+      .fit-table td::before { display: block; margin-bottom: 2px; }
+      .fit-table .title-list, .fit-table .count { display: block; }
+      .fit-table .count { white-space: normal; margin-top: 3px; }
+      .fit-table td:first-child::before { display: none; }
+      .fit-table td:first-child, .data-table td.role-cell { display: block; text-align: left; font-size: 0.94rem; padding-bottom: 3px; }
+      .fit-table td:first-child::before, .data-table td.role-cell::before { display: none; }
+      .data-table td.num { text-align: right; }
+      .data-table .cat-cell { white-space: normal; }
+    }
+
+    @media (max-width: 620px) {
+      .topline { align-items: flex-start; flex-direction: column; gap: 4px; }
+      .topmeta { text-align: left; }
+      h1 { font-size: clamp(2.35rem, 12vw, 4rem); max-width: 13ch; }
+      .deck { font-size: 1.04rem; }
+      .aside-list { grid-template-columns: 1fr; gap: 16px; }
+      .aside-list li { padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+      .metric-strip { grid-template-columns: 1fr; margin-top: 40px; }
+      .metric { border-left: 0; padding: 16px 0; }
+      .metric + .metric { border-top: 1px solid var(--rule-strong); }
+      .metric:nth-child(n+3) { border-top: 1px solid var(--rule-strong); }
+      .chart-top { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .chart-controls { width: 100%; }
+      .chart-controls button { flex: 1; }
+      .rank-row { grid-template-columns: 1fr auto; gap: 7px 12px; padding: 13px 0; }
+      .rank-role { grid-column: 1 / 2; }
+      .rank-value { grid-column: 2 / 3; grid-row: 1; align-self: start; padding-top: 2px; }
+      .rank-bar { grid-column: 1 / -1; grid-row: 2; }
+      .chart-rail { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 1fr auto; gap: 6px 12px; }
+      .bar-label { grid-column: 1 / 2; }
+      .bar-value { grid-column: 2 / 3; grid-row: 1; }
+      .bar-track { grid-column: 1 / -1; grid-row: 2; }
+      .range-head { align-items: flex-start; flex-direction: column; gap: 3px; }
+      .range-values { text-align: left; white-space: normal; }
+      .filter-toolbar { width: 100%; }
+      .filter-toolbar button { flex: 1 1 100%; border-left: 0; border-top: 1px solid var(--rule-strong); }
+      .filter-toolbar button:first-child { border-top: 0; }
+      .fit-table td, .data-table td { align-items: flex-start; }
+      .footer-row { flex-direction: column; gap: 8px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .wrap { max-width: none; padding: 0; }
+      .skip, .chart-controls, .filter-toolbar, .navline, .table-count { display: none !important; }
+      .section { padding: 24px 0; break-inside: avoid; }
+      .rank-row, .bar-row, .source, .data-table tr, .fit-table tr { break-inside: avoid; }
+      a { color: #000; text-decoration: none; }
+      .metric-strip { border-color: #000; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to report</a>
+
+  <div class="wrap">
+    <div class="topline">
+      <a class="brand" href="#top">AI Labor Market Brief</a>
+      <span class="topmeta">US snapshot · 26 December 2026</span>
+    </div>
+
+    <header class="masthead">
+      <div class="mast-grid">
+        <div class="mast-copy">
+          <h1>AI hiring is still outgrowing the market. The biggest pools are not the obvious ones.</h1>
+          <p class="deck">A US snapshot of 35 AI-related role titles, paired with global hiring and pay data. Data Scientist, AI Trainer, Data Engineer and AI Engineer lead current openings. Growth is moving toward deployment, strategy and creative work.</p>
+          <p class="byline">Live counts: SimplyHired, United States, 26 December 2026 · Context: PwC, LinkedIn, Indeed, Robert Half, Autodesk and AI Dev Jobs · 30-day and all-live posting snapshots</p>
+        </div>
+        <aside class="mast-aside" aria-label="Three things to know">
+          <p class="aside-title">Three things to know</p>
+          <ol class="aside-list">
+            <li><span class="aside-index">01</span><span>Broad data and training roles top the volume chart: Data Scientist (3,236), AI Trainer (2,607) and Data Engineer (2,604) each outnumber AI Engineer (1,228) in 30-day postings.</span></li>
+            <li><span class="aside-index">02</span><span>AI Engineer is still the anchor core title. It leads explicitly AI engineering roles and ranks first on LinkedIn's 2026 fastest-growing US jobs list.</span></li>
+            <li><span class="aside-index">03</span><span>Fast growth is not volume. AI Consultant ranks second on LinkedIn's growth list but has only 12 exact-title listings in the 30-day snapshot. Prompt Engineer has 57.</span></li>
+          </ol>
+        </aside>
+      </div>
+
+      <div class="metric-strip" aria-label="Key statistics">
+        <div class="metric">
+          <span class="metric-value">3,236</span>
+          <span class="metric-label">Data Scientist postings, last 30 days</span>
+          <span class="metric-note">Largest single title pool. Not every role is AI.</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">1,228</span>
+          <span class="metric-label">AI Engineer postings, last 30 days</span>
+          <span class="metric-note">Largest explicitly AI engineering title.</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">+68.9%</span>
+          <span class="metric-label">AI specialist postings, 2024 to 2025</span>
+          <span class="metric-note">Versus +8.6% for all jobs. PwC, global.</span>
+        </div>
+        <div class="metric">
+          <span class="metric-value">62%</span>
+          <span class="metric-label">Average AI-skill wage premium</span>
+          <span class="metric-note">Across 16 sectors. PwC 2026.</span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="navline" aria-label="Report sections">
+      <a href="#openings">01 Openings</a>
+      <a href="#growth">02 Growth vs volume</a>
+      <a href="#pay">03 Pay and skills</a>
+      <a href="#fit">04 Role fit</a>
+      <a href="#method">05 Method and sources</a>
+    </nav>
+  </div>
+
+  <main id="main">
+    <div class="wrap">
+
+      <section class="section" id="openings" aria-labelledby="openings-title">
+        <div class="section-head">
+          <div class="section-num">01</div>
+          <div>
+            <h2 id="openings-title">Where the openings are</h2>
+            <p class="lede">Data roles dominate the largest pools. Among explicitly AI-titled roles, AI Engineer is the clear engineering leader, while AI Trainer and Forward Deployed Engineer form a separate applied tier.</p>
+          </div>
+        </div>
+
+        <div class="section-body">
+          <div class="chart-layout">
+            <div>
+              <div class="chart-top">
+                <div>
+                  <h3>Largest AI-related title pools in the US</h3>
+                  <p>SimplyHired phrase-match counts, United States, 26 December 2026.</p>
+                </div>
+                <div class="chart-controls js-only" role="group" aria-label="Choose chart metric">
+                  <button type="button" data-metric="d30" aria-pressed="true">Posted last 30 days</button>
+                  <button type="button" data-metric="all" aria-pressed="false">All live listings</button>
+                </div>
+              </div>
+              <p class="chart-status" id="chart-status" aria-live="polite">Showing top 12 roles by postings in the last 30 days.</p>
+
+              <ol class="rank-chart" id="rank-list">
+                <li class="rank-row cat-data" data-d30="3236" data-all="11650">
+                  <div class="rank-role"><span class="rank-index">01</span><div><span class="rank-name">Data Scientist</span><span class="rank-cat cat-data">Data &amp; analytics</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:1.0000"></span></div>
+                  <div class="rank-value" data-value>3,236</div>
+                </li>
+                <li class="rank-row cat-applied" data-d30="2607" data-all="4856">
+                  <div class="rank-role"><span class="rank-index">02</span><div><span class="rank-name">AI Trainer</span><span class="rank-cat cat-applied">Applied &amp; training</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.8056"></span></div>
+                  <div class="rank-value" data-value>2,607</div>
+                </li>
+                <li class="rank-row cat-data" data-d30="2604" data-all="7384">
+                  <div class="rank-role"><span class="rank-index">03</span><div><span class="rank-name">Data Engineer</span><span class="rank-cat cat-data">Data &amp; analytics</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.8047"></span></div>
+                  <div class="rank-value" data-value>2,604</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="1228" data-all="4217">
+                  <div class="rank-role"><span class="rank-index">04</span><div><span class="rank-name">AI Engineer</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.3795"></span></div>
+                  <div class="rank-value" data-value>1,228</div>
+                </li>
+                <li class="rank-row cat-applied" data-d30="815" data-all="3546">
+                  <div class="rank-role"><span class="rank-index">05</span><div><span class="rank-name">Forward Deployed Engineer</span><span class="rank-cat cat-applied">Applied &amp; deployment</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.2519"></span></div>
+                  <div class="rank-value" data-value>815</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="765" data-all="2653">
+                  <div class="rank-role"><span class="rank-index">06</span><div><span class="rank-name">Machine Learning Engineer</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.2364"></span></div>
+                  <div class="rank-value" data-value>765</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="402" data-all="1045">
+                  <div class="rank-role"><span class="rank-index">07</span><div><span class="rank-name">Applied Scientist</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.1242"></span></div>
+                  <div class="rank-value" data-value>402</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="381" data-all="855">
+                  <div class="rank-role"><span class="rank-index">08</span><div><span class="rank-name">AI Developer</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.1177"></span></div>
+                  <div class="rank-value" data-value>381</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="316" data-all="1007">
+                  <div class="rank-role"><span class="rank-index">09</span><div><span class="rank-name">AI Architect</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.0977"></span></div>
+                  <div class="rank-value" data-value>316</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="230" data-all="740">
+                  <div class="rank-role"><span class="rank-index">10</span><div><span class="rank-name">AI/ML Engineer</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.0711"></span></div>
+                  <div class="rank-value" data-value>230</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="221" data-all="902">
+                  <div class="rank-role"><span class="rank-index">11</span><div><span class="rank-name">AI Researcher</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.0683"></span></div>
+                  <div class="rank-value" data-value>221</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="163" data-all="318">
+                  <div class="rank-role"><span class="rank-index">12</span><div><span class="rank-name">AI Software Engineer</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.0504"></span></div>
+                  <div class="rank-value" data-value>163</div>
+                </li>
+                <li class="rank-row cat-core" data-d30="139" data-all="605" hidden>
+                  <div class="rank-role"><span class="rank-index">13</span><div><span class="rank-name">AI Solutions Architect</span><span class="rank-cat cat-core">Core AI build</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.0430"></span></div>
+                  <div class="rank-value" data-value>139</div>
+                </li>
+                <li class="rank-row cat-strategy" data-d30="70" data-all="239" hidden>
+                  <div class="rank-role"><span class="rank-index">14</span><div><span class="rank-name">AI Product Manager</span><span class="rank-cat cat-strategy">Strategy &amp; product</span></div></div>
+                  <div class="rank-bar" aria-hidden="true"><span class="rank-fill" style="--pct:0.0216"></span></div>
+                  <div class="rank-value" data-value>70</div>
+                </li>
+              </ol>
+
+              <p class="chart-note">Quoted phrase searches can match text beyond the job title, so read these as demand signals for each role term, not a strict census of title-only jobs. Categories overlap and totals are not additive. All live listings is current active inventory, not a 12-month total.</p>
+            </div>
+
+            <aside class="chart-rail" aria-label="Chart notes">
+              <div class="rail-block">
+                <h3>Categories</h3>
+                <ul class="legend">
+                  <li><span class="swatch swatch-core"></span>Core AI build</li>
+                  <li><span class="swatch swatch-data"></span>Data &amp; analytics</li>
+                  <li><span class="swatch swatch-applied"></span>Applied, training &amp; deployment</li>
+                  <li><span class="swatch swatch-strategy"></span>Strategy, product &amp; governance</li>
+                </ul>
+              </div>
+              <div class="rail-block">
+                <h3>What stands out</h3>
+                <ul class="rail-list">
+                  <li><strong>Data titles are the widest gateways.</strong> Data Scientist and Data Engineer include analytics and data-platform roles that do not build AI. Treat them as adjacent pools, not pure AI counts.</li>
+                  <li><strong>AI Trainer is a separate route.</strong> Its 2,607 postings are close to Data Engineer volume, but listings are often freelance, part-time or project-based. It is not a like-for-like proxy for full-time AI engineering.</li>
+                  <li><strong>Core engineering is deeper than one title.</strong> Machine Learning Engineer (765), Applied Scientist (402), AI Developer (381) and AI Architect (316) all show meaningful volume behind AI Engineer.</li>
+                </ul>
+              </div>
+              <div class="rail-block">
+                <h3>Specialist titles are smaller</h3>
+                <p>Generative AI Engineer (74), Prompt Engineer (57), MLOps Engineer (18), Computer Vision Engineer (17) and AI Safety Engineer (13) each have fewer than 100 postings in the last 30 days. The full table below covers all 35 titles.</p>
+              </div>
+            </aside>
+          </div>
+
+          <div class="table-block">
+            <div class="table-head">
+              <div>
+                <h3>All 35 role titles in the snapshot</h3>
+                <p>Phrase-match counts from SimplyHired, United States, 26 December 2026. Sort order is by postings in the last 30 days.</p>
+              </div>
+            </div>
+
+            <div class="filter-toolbar js-only" role="group" aria-label="Filter roles by category">
+              <button type="button" data-filter="all" aria-pressed="true">All roles (35)</button>
+              <button type="button" data-filter="core" aria-pressed="false">Core AI build (24)</button>
+              <button type="button" data-filter="data" aria-pressed="false">Data &amp; analytics (3)</button>
+              <button type="button" data-filter="applied" aria-pressed="false">Applied &amp; training (4)</button>
+              <button type="button" data-filter="strategy" aria-pressed="false">Strategy &amp; product (4)</button>
+            </div>
+            <p class="table-count js-only" id="table-count" aria-live="polite">Showing 35 of 35 roles.</p>
+
+            <table class="data-table" id="role-table">
+              <thead>
+                <tr>
+                  <th scope="col">Role title</th>
+                  <th scope="col">Category</th>
+                  <th scope="col" class="num">Posted last 30 days</th>
+                  <th scope="col" class="num">All live listings</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr data-category="data"><td class="role-cell" data-label="Role">Data Scientist</td><td class="cat-cell cat-data" data-label="Category">Data &amp; analytics</td><td class="num" data-label="Last 30 days">3,236</td><td class="num" data-label="All live">11,650</td></tr>
+                <tr data-category="applied"><td class="role-cell" data-label="Role">AI Trainer</td><td class="cat-cell cat-applied" data-label="Category">Applied &amp; training</td><td class="num" data-label="Last 30 days">2,607</td><td class="num" data-label="All live">4,856</td></tr>
+                <tr data-category="data"><td class="role-cell" data-label="Role">Data Engineer</td><td class="cat-cell cat-data" data-label="Category">Data &amp; analytics</td><td class="num" data-label="Last 30 days">2,604</td><td class="num" data-label="All live">7,384</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">1,228</td><td class="num" data-label="All live">4,217</td></tr>
+                <tr data-category="applied"><td class="role-cell" data-label="Role">Forward Deployed Engineer</td><td class="cat-cell cat-applied" data-label="Category">Applied &amp; deployment</td><td class="num" data-label="Last 30 days">815</td><td class="num" data-label="All live">3,546</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Machine Learning Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">765</td><td class="num" data-label="All live">2,653</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Applied Scientist</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">402</td><td class="num" data-label="All live">1,045</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Developer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">381</td><td class="num" data-label="All live">855</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Architect</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">316</td><td class="num" data-label="All live">1,007</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI/ML Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">230</td><td class="num" data-label="All live">740</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Researcher</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">221</td><td class="num" data-label="All live">902</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Software Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">163</td><td class="num" data-label="All live">318</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Specialist</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">140</td><td class="num" data-label="All live">485</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Solutions Architect</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">139</td><td class="num" data-label="All live">605</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Scientist</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">85</td><td class="num" data-label="All live">212</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Generative AI Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">74</td><td class="num" data-label="All live">116</td></tr>
+                <tr data-category="strategy"><td class="role-cell" data-label="Role">AI Product Manager</td><td class="cat-cell cat-strategy" data-label="Category">Strategy &amp; product</td><td class="num" data-label="Last 30 days">70</td><td class="num" data-label="All live">239</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Prompt Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">57</td><td class="num" data-label="All live">139</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Platform Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">55</td><td class="num" data-label="All live">147</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Machine Learning Scientist</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">54</td><td class="num" data-label="All live">344</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Solutions Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">49</td><td class="num" data-label="All live">170</td></tr>
+                <tr data-category="applied"><td class="role-cell" data-label="Role">Forward Deployed AI Engineer</td><td class="cat-cell cat-applied" data-label="Category">Applied &amp; deployment</td><td class="num" data-label="Last 30 days">47</td><td class="num" data-label="All live">263</td></tr>
+                <tr data-category="strategy"><td class="role-cell" data-label="Role">AI Strategist</td><td class="cat-cell cat-strategy" data-label="Category">Strategy &amp; product</td><td class="num" data-label="Last 30 days">41</td><td class="num" data-label="All live">195</td></tr>
+                <tr data-category="data"><td class="role-cell" data-label="Role">AI Analyst</td><td class="cat-cell cat-data" data-label="Category">Data &amp; analytics</td><td class="num" data-label="Last 30 days">31</td><td class="num" data-label="All live">92</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Research Scientist</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">19</td><td class="num" data-label="All live">79</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">MLOps Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">18</td><td class="num" data-label="All live">97</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Computer Vision Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">17</td><td class="num" data-label="All live">60</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Agent Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">15</td><td class="num" data-label="All live">32</td></tr>
+                <tr data-category="strategy"><td class="role-cell" data-label="Role">AI Safety Engineer</td><td class="cat-cell cat-strategy" data-label="Category">Strategy &amp; governance</td><td class="num" data-label="Last 30 days">13</td><td class="num" data-label="All live">14</td></tr>
+                <tr data-category="strategy"><td class="role-cell" data-label="Role">AI Consultant</td><td class="cat-cell cat-strategy" data-label="Category">Strategy &amp; consulting</td><td class="num" data-label="Last 30 days">12</td><td class="num" data-label="All live">96</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">LLM Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">8</td><td class="num" data-label="All live">17</td></tr>
+                <tr data-category="applied"><td class="role-cell" data-label="Role">Data Annotator</td><td class="cat-cell cat-applied" data-label="Category">Applied &amp; training</td><td class="num" data-label="Last 30 days">7</td><td class="num" data-label="All live">20</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Infrastructure Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">7</td><td class="num" data-label="All live">48</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">Conversational AI Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">2</td><td class="num" data-label="All live">9</td></tr>
+                <tr data-category="core"><td class="role-cell" data-label="Role">AI Evaluation Engineer</td><td class="cat-cell cat-core" data-label="Category">Core AI build</td><td class="num" data-label="Last 30 days">0</td><td class="num" data-label="All live">7</td></tr>
+              </tbody>
+            </table>
+            <p class="table-foot">NLP Engineer is excluded from the table because SimplyHired auto-corrected the exact-title query to OSP Engineer. A broader <span class="mono">"NLP" Engineer</span> query returned 328 postings in the last 30 days and 1,774 live listings. Zero in a title row means no matching postings in the 30-day snapshot, not zero demand; the work may sit under another title.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="growth" aria-labelledby="growth-title">
+        <div class="section-head">
+          <div class="section-num">02</div>
+          <div>
+            <h2 id="growth-title">Fast growth is not the same as volume</h2>
+            <p class="lede">LinkedIn's 2026 list measures the fastest-growing US roles over three years, not the largest number of openings. AI titles dominate the top five, but most still have small standalone title pools. Autodesk's Design &amp; Make data shows a second shift: creative and strategic AI roles are growing faster than technical ones.</p>
+          </div>
+        </div>
+
+        <div class="section-body">
+          <div class="two-col">
+            <div>
+              <h3>LinkedIn Jobs on the Rise 2026: top five</h3>
+              <p class="note" style="margin-top:0">Ranked by growth in member job starts from January 2023 to July 2025. Four of the five roles are AI-related.</p>
+              <table class="small-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Rank</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Live title count, last 30 days</th>
+                    <th scope="col">Read</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td class="rank-cell" data-label="Rank">1</td>
+                    <td data-label="Role"><strong>AI Engineers</strong></td>
+                    <td class="num" data-label="Live title count">1,228</td>
+                    <td data-label="Read">High volume and first place for growth. The anchor core title.</td>
+                  </tr>
+                  <tr>
+                    <td class="rank-cell" data-label="Rank">2</td>
+                    <td data-label="Role"><strong>AI consultants &amp; strategists</strong></td>
+                    <td class="num" data-label="Live title count">53 combined<br><span class="muted">AI Consultant 12<br>AI Strategist 41</span></td>
+                    <td data-label="Read">Fast growth, fragmented title. Much of the work is advertised under general consulting titles.</td>
+                  </tr>
+                  <tr>
+                    <td class="rank-cell" data-label="Rank">3</td>
+                    <td data-label="Role"><strong>New home sales specialists</strong></td>
+                    <td class="num" data-label="Live title count">Not AI</td>
+                    <td data-label="Read">The only non-AI role in the top five.</td>
+                  </tr>
+                  <tr>
+                    <td class="rank-cell" data-label="Rank">4</td>
+                    <td data-label="Role"><strong>Data annotators</strong></td>
+                    <td class="num" data-label="Live title count">2,607 AI Trainer<br><span class="muted">7 Data Annotator</span></td>
+                    <td data-label="Read">Large applied pool. AI Trainer is the much bigger live title for this work.</td>
+                  </tr>
+                  <tr>
+                    <td class="rank-cell" data-label="Rank">5</td>
+                    <td data-label="Role"><strong>AI/ML researchers</strong></td>
+                    <td class="num" data-label="Live title count">221 AI Researcher<br><span class="muted">19 AI Research Scientist</span></td>
+                    <td data-label="Read">Specialist pool, smaller than core engineering titles.</td>
+                  </tr>
+                </tbody>
+              </table>
+              <p class="note">LinkedIn groups similar titles across seniority levels and excludes internships, volunteer roles and roles dominated by a small number of companies. The list started on 7 January 2026.</p>
+            </div>
+
+            <div class="rule-left">
+              <h3>Autodesk 2026: fastest-growing AI titles in Design &amp; Make</h3>
+              <p class="note" style="margin-top:0">Year-over-year growth in AI-related job listings, 2025 to 2026, across roughly 4 million global listings.</p>
+              <ol class="bar-list">
+                <li class="bar-row"><span class="bar-label">AI UX Designer</span><span class="bar-track"><span class="bar-fill" style="--pct:1.0000;--bar-color:var(--applied-fill)"></span></span><span class="bar-value">+145%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Creative Technologist</span><span class="bar-track"><span class="bar-fill" style="--pct:0.8483;--bar-color:var(--applied-fill)"></span></span><span class="bar-value">+123%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Consultant</span><span class="bar-track"><span class="bar-fill" style="--pct:0.6207;--bar-color:var(--strategy-fill)"></span></span><span class="bar-value">+90%</span></li>
+                <li class="bar-row"><span class="bar-label">Generative AI Engineer</span><span class="bar-track"><span class="bar-fill" style="--pct:0.5724;--bar-color:var(--core-fill)"></span></span><span class="bar-value">+83%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Strategist</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4966;--bar-color:var(--strategy-fill)"></span></span><span class="bar-value">+72%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Content Designer</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4828;--bar-color:var(--applied-fill)"></span></span><span class="bar-value">+70%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Systems Designer</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4276;--bar-color:var(--core-fill)"></span></span><span class="bar-value">+62%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Engineer</span><span class="bar-track"><span class="bar-fill" style="--pct:0.3793;--bar-color:var(--core-fill)"></span></span><span class="bar-value">+55%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Content Creator</span><span class="bar-track"><span class="bar-fill" style="--pct:0.3448;--bar-color:var(--applied-fill)"></span></span><span class="bar-value">+50%</span></li>
+                <li class="bar-row"><span class="bar-label">AI Compliance Manager</span><span class="bar-track"><span class="bar-fill" style="--pct:0.3379;--bar-color:var(--strategy-fill)"></span></span><span class="bar-value">+49%</span></li>
+              </ol>
+              <p class="note">Design &amp; Make covers architecture, engineering, construction, design, manufacturing and media. AI Engineer was the top title in the 2025 edition at +143.2%; it ranked eighth in 2026 as creative and strategic titles accelerated. Bars are colored by role type: creative application, technical build, or strategy and governance.</p>
+            </div>
+          </div>
+
+          <div class="callout">
+            <h3>Read the rate, not just the rank.</h3>
+            <p>Autodesk's fastest-growing title, AI UX Designer (+145%), is a rate, not a size: a broad US search combining AI and UX Designer returned 299 postings in the last 30 days, versus 1,228 for AI Engineer. LinkedIn's second-ranked role, AI consultants and strategists, maps to only 53 exact-title listings in our US snapshot. The opportunity is real, but much of it is advertised as a general consultant, product or engineering role with AI skills attached.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="pay" aria-labelledby="pay-title">
+        <div class="section-head">
+          <div class="section-num">03</div>
+          <div>
+            <h2 id="pay-title">Pay and skills</h2>
+            <p class="lede">Pay data reinforces the split between core technical roles and applied work. AI/ML engineers lead the salary table, while agents and LLM work dominate the skill tags in AI-native companies.</p>
+          </div>
+        </div>
+
+        <div class="section-body">
+          <div class="pay-grid">
+            <div>
+              <h3>2026 US starting salaries</h3>
+              <p class="note" style="margin-top:0">National ranges from the Robert Half 2026 Salary Guide. Bar shows low to high; diamond marks the midpoint.</p>
+              <ol class="range-chart" aria-label="Starting salary ranges for three roles">
+                <li class="range-row">
+                  <div class="range-head">
+                    <span class="range-name">AI/ML engineer</span>
+                    <span class="range-values">$134,000 <span>to</span> $193,250 · mid $170,750</span>
+                  </div>
+                  <div class="range-track" aria-hidden="true"><span class="range-bar" style="--left:17.5%;--width:74.06%"></span><span class="range-mid" style="--mid:63.44%"></span></div>
+                </li>
+                <li class="range-row">
+                  <div class="range-head">
+                    <span class="range-name">Data engineer</span>
+                    <span class="range-values">$127,000 <span>to</span> $180,750 · mid $156,250</span>
+                  </div>
+                  <div class="range-track" aria-hidden="true"><span class="range-bar" style="--left:8.75%;--width:67.19%"></span><span class="range-mid" style="--mid:45.31%"></span></div>
+                </li>
+                <li class="range-row">
+                  <div class="range-head">
+                    <span class="range-name">Data scientist</span>
+                    <span class="range-values">$121,750 <span>to</span> $182,500 · mid $153,750</span>
+                  </div>
+                  <div class="range-track" aria-hidden="true"><span class="range-bar" style="--left:2.19%;--width:75.94%"></span><span class="range-mid" style="--mid:42.19%"></span></div>
+                </li>
+              </ol>
+              <div class="axis" aria-hidden="true"><span>$120k</span><span>$140k</span><span>$160k</span><span>$180k</span><span>$200k</span></div>
+              <p class="note salary-note">Robert Half lists all three roles among the technology roles with above-average sequential growth and consistent demand over the past 12 months. The guide also reports 49,200 AI, ML and data science postings in 2025, up 163% from 2024.</p>
+            </div>
+
+            <aside class="wage-box" aria-label="AI wage premium">
+              <div class="big-number">62%</div>
+              <p><strong>Average AI-skill wage premium across 16 sectors.</strong> PwC's 2026 Global AI Jobs Barometer finds workers with AI skills earn 62% more within the same sector, up from 57% in the prior edition.</p>
+              <p class="fine">PwC compares roles within sectors but does not control for education, experience or location. Treat this as a wage-premium signal, not a like-for-like offer benchmark.</p>
+            </aside>
+          </div>
+
+          <div class="skills-block">
+            <div>
+              <h3>What AI developer roles ask for</h3>
+              <p class="note" style="margin-top:0">Top tags across 9,038 active listings on AI Dev Jobs, a sample skewed toward AI-native companies and senior roles. Tags overlap.</p>
+              <ol class="bar-list">
+                <li class="bar-row"><span class="bar-label">Agents</span><span class="bar-track"><span class="bar-fill" style="--pct:1.0000;--bar-color:var(--core-fill)"></span></span><span class="bar-value">3,016</span></li>
+                <li class="bar-row"><span class="bar-label">LLM</span><span class="bar-track"><span class="bar-fill" style="--pct:0.9174;--bar-color:var(--core-fill)"></span></span><span class="bar-value">2,767</span></li>
+                <li class="bar-row"><span class="bar-label">Cloud</span><span class="bar-track"><span class="bar-fill" style="--pct:0.6466;--bar-color:var(--ink)"></span></span><span class="bar-value">1,950</span></li>
+                <li class="bar-row"><span class="bar-label">Payments</span><span class="bar-track"><span class="bar-fill" style="--pct:0.5169;--bar-color:var(--ink)"></span></span><span class="bar-value">1,559</span></li>
+                <li class="bar-row"><span class="bar-label">Distributed systems</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4695;--bar-color:var(--ink)"></span></span><span class="bar-value">1,416</span></li>
+                <li class="bar-row"><span class="bar-label">Healthcare</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4576;--bar-color:var(--ink)"></span></span><span class="bar-value">1,380</span></li>
+                <li class="bar-row"><span class="bar-label">Robotics</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4191;--bar-color:var(--ink)"></span></span><span class="bar-value">1,264</span></li>
+                <li class="bar-row"><span class="bar-label">Generative AI</span><span class="bar-track"><span class="bar-fill" style="--pct:0.4115;--bar-color:var(--ink)"></span></span><span class="bar-value">1,241</span></li>
+                <li class="bar-row"><span class="bar-label">PyTorch</span><span class="bar-track"><span class="bar-fill" style="--pct:0.3203;--bar-color:var(--ink)"></span></span><span class="bar-value">966</span></li>
+                <li class="bar-row"><span class="bar-label">Data pipeline</span><span class="bar-track"><span class="bar-fill" style="--pct:0.3123;--bar-color:var(--ink)"></span></span><span class="bar-value">942</span></li>
+              </ol>
+            </div>
+
+            <aside class="skills-notes" aria-label="Notes on the AI Dev Jobs sample">
+              <h3>Read the sample, not just the ranking</h3>
+              <p>Agents and LLM work are the top tags. That matches the wider shift from model building to deployment, tool use and evaluation.</p>
+              <ul>
+                <li>Pay in this sample is high: median $223k across 3,528 listings with salary data.</li>
+                <li>It is not a broad-market benchmark: 69% of the 9,038 listings are senior, lead or principal, and Anthropic alone accounts for 439 listings.</li>
+                <li>Payments, healthcare and robotics are domain needs, not universal skills. They show where AI is being applied.</li>
+                <li>Robert Half's midpoints are the better broad-market salary anchor for the three roles it covers.</li>
+              </ul>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="fit" aria-labelledby="fit-title">
+        <div class="section-head">
+          <div class="section-num">04</div>
+          <div>
+            <h2 id="fit-title">Which role fits you</h2>
+            <p class="lede">Match the title pool to your existing background, then widen the search. Many AI roles sit under general software, data, product or consulting titles.</p>
+          </div>
+        </div>
+
+        <div class="section-body">
+          <table class="fit-table">
+            <thead>
+              <tr>
+                <th scope="col">If your background is</th>
+                <th scope="col">Best-fit titles</th>
+                <th scope="col">Why it fits</th>
+                <th scope="col">Watch-out</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-label="Background">Software engineer</td>
+                <td data-label="Best-fit titles"><span class="title-list">AI Engineer, Forward Deployed Engineer, AI Software Engineer</span><br><span class="count">1,228 · 815 · 163 postings</span></td>
+                <td data-label="Why it fits">Largest explicitly AI engineering pool. Forward Deployed Engineer adds customer-facing deployment work.</td>
+                <td data-label="Watch-out" class="caution">FDE is AI-adjacent, not always AI. Check the stack and customer scope.</td>
+              </tr>
+              <tr>
+                <td data-label="Background">ML or data practitioner</td>
+                <td data-label="Best-fit titles"><span class="title-list">Data Scientist, Data Engineer, Machine Learning Engineer, Applied Scientist</span><br><span class="count">3,236 · 2,604 · 765 · 402 postings</span></td>
+                <td data-label="Why it fits">Biggest pools and the strongest consistent salary data in the report.</td>
+                <td data-label="Watch-out" class="caution">Data titles include non-AI analytics and data-platform roles.</td>
+              </tr>
+              <tr>
+                <td data-label="Background">Domain expert, writer or analyst</td>
+                <td data-label="Best-fit titles"><span class="title-list">AI Trainer, Data Annotator, evaluation roles</span><br><span class="count">2,607 · 7 exact postings</span></td>
+                <td data-label="Why it fits">Accessible entry route. Training and evaluation work is growing alongside model deployment.</td>
+                <td data-label="Watch-out" class="caution">Often contract or project-based. Check hours, pay and task quality. Evaluation work often sits inside AI Trainer titles.</td>
+              </tr>
+              <tr>
+                <td data-label="Background">Consultant or product leader</td>
+                <td data-label="Best-fit titles"><span class="title-list">AI Consultant, AI Strategist, AI Product Manager</span><br><span class="count">12 · 41 · 70 postings</span></td>
+                <td data-label="Why it fits">Strategic AI roles are growing quickly, and companies are hiring to direct adoption.</td>
+                <td data-label="Watch-out" class="caution">Standalone titles are small. Search general consultant or product roles with AI scope.</td>
+              </tr>
+              <tr>
+                <td data-label="Background">Infrastructure or platform engineer</td>
+                <td data-label="Best-fit titles"><span class="title-list">AI Architect, AI Platform Engineer, MLOps Engineer</span><br><span class="count">316 · 55 · 18 postings</span></td>
+                <td data-label="Why it fits">Senior design, reliability and platform work for production AI systems.</td>
+                <td data-label="Watch-out" class="caution">Fewer openings, usually senior. MLOps title volume is still small.</td>
+              </tr>
+              <tr>
+                <td data-label="Background">Creative or UX</td>
+                <td data-label="Best-fit titles"><span class="title-list">AI UX Designer, AI Creative Technologist, AI Content Designer</span><br><span class="count">299 broad AI + UX postings</span></td>
+                <td data-label="Why it fits">Autodesk's 2026 study shows +145%, +123% and +70% growth in these titles.</td>
+                <td data-label="Watch-out" class="caution">Smaller pool than core engineering and industry-specific. Pair AI fluency with a strong design or content portfolio.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="search-callout">
+            <h3>Search wider than the title.</h3>
+            <div>
+              <p>Indeed found that 45% of data &amp; analytics postings mention AI, and more than 20% of software development, IT systems and scientific R&amp;D postings do. A title-only search misses much of the market.</p>
+              <p>Try <span class="query">Data Scientist + LLM</span>, <span class="query">Software Engineer + RAG</span>, <span class="query">Product Manager + AI</span> and <span class="query">Consultant + AI transformation</span>. Then check whether the role actually builds, evaluates or governs AI systems.</p>
+            </div>
+          </div>
+
+          <p class="flex-note">LinkedIn's role profiles give a useful calibration. AI Engineer roles typically ask for 3.7 years of prior experience, with LangChain, RAG and PyTorch as common skills. AI Consultant roles ask for 8.2 years and lean on LLMs, MLOps and computer vision. About 53% of AI Engineer roles are remote or hybrid (26.2% remote, 27.1% hybrid); for AI Consultants the figure is 63% (30.3% remote, 32.8% hybrid).</p>
+        </div>
+      </section>
+
+      <section class="section" id="method" aria-labelledby="method-title">
+        <div class="section-head">
+          <div class="section-num">05</div>
+          <div>
+            <h2 id="method-title">Method and sources</h2>
+            <p class="lede">The live counts are a consistent snapshot, not a census. Read the definitions and limits before comparing titles.</p>
+          </div>
+        </div>
+
+        <div class="section-body">
+          <div class="method-grid">
+            <div class="method-copy">
+              <h3>How the live counts were built</h3>
+              <p>I pulled SimplyHired search results for 35 role titles on 26 December 2026 with location set to United States. Queries used quoted phrases, for example <span class="mono">"AI Engineer"</span>. I recorded two counts for each title: postings added in the last 30 days (<span class="mono">t=30</span>) and all live listings.</p>
+              <ul>
+                <li><strong>Phrase match, not title-only.</strong> SimplyHired can match the phrase in the description or requirements, so a count is a demand signal for the role term, not a strict count of jobs whose title is exactly that phrase.</li>
+                <li><strong>Overlap is expected.</strong> A listing can match several titles. Counts are not mutually exclusive and must not be summed into an AI job total.</li>
+                <li><strong>Adjacent roles are labeled.</strong> Data Scientist, Data Engineer and Forward Deployed Engineer are large pools that include non-AI work. AI Trainer often includes freelance and project-based work.</li>
+                <li><strong>Counts move.</strong> Listings are added and removed daily. Small differences between roles should not be treated as durable rankings.</li>
+                <li><strong>One query was excluded.</strong> SimplyHired auto-corrected the exact phrase "NLP Engineer" to OSP Engineer. The broader <span class="mono">"NLP" Engineer</span> query returned 328 postings in the last 30 days and 1,774 live listings.</li>
+                <li><strong>Creative titles used a broad match.</strong> SimplyHired auto-corrected several exact AI-prefixed creative titles. The 299 figure for AI UX Designer comes from a broad <span class="mono">"AI" "UX Designer"</span> query, so it is a directional comparison, not an exact-title count.</li>
+              </ul>
+
+              <h3 style="margin-top:32px">How the context sources differ</h3>
+              <p>LinkedIn's Jobs on the Rise list measures growth in member job starts, not openings. Autodesk's report covers Design &amp; Make industries only. PwC's Barometer analyses over one billion job ads globally and measures AI-specialist postings and wage premiums. Indeed's tracker measures AI mentions in US job postings. Robert Half's salary table covers national starting ranges in the US. AI Dev Jobs samples company career pages and skews toward AI-native, senior roles. These are complementary signals, not one dataset.</p>
+              <p>Where sources disagree on the size of a role pool, the live SimplyHired snapshot is used for the opening table and the other sources are used for growth, pay and skills context.</p>
+            </div>
+
+            <div class="sources" aria-label="Sources">
+              <div class="source">
+                <span class="source-num">01</span>
+                <div>
+                  <span class="source-title">SimplyHired, role search results, United States</span>
+                  <span class="source-meta">Accessed 26 December 2026 · live postings, 30-day and all-live snapshots</span>
+                  <a class="source-link" href="https://www.simplyhired.com/search?q=%22AI+Engineer%22&amp;l=United+States&amp;t=30" target="_blank" rel="noopener">simplyhired.com/search?q="AI Engineer"&amp;l=United States&amp;t=30</a>
+                </div>
+              </div>
+              <div class="source">
+                <span class="source-num">02</span>
+                <div>
+                  <span class="source-title">PwC, 2026 Global AI Jobs Barometer: Global report findings</span>
+                  <span class="source-meta">2026 · 45 pages · over one billion job ads, six continents · Lightcast data</span>
+                  <a class="source-link" href="https://www.pwc.com/gx/en/issues/artificial-intelligence/job-barometer/2026/2026-global-ai-jobs-barometer-global-findings.pdf" target="_blank" rel="noopener">pwc.com/.../2026-global-ai-jobs-barometer-global-findings.pdf</a>
+                </div>
+              </div>
+              <div class="source">
+                <span class="source-num">03</span>
+                <div>
+                  <span class="source-title">LinkedIn News, Jobs on the Rise 2026: The 25 fastest-growing roles in the U.S.</span>
+                  <span class="source-meta">Published 7 January 2026 · LinkedIn Economic Graph · member job starts, Jan 2023 to Jul 2025</span>
+                  <a class="source-link" href="https://www.linkedin.com/pulse/linkedin-jobs-rise-2026-25-fastest-growing-roles-us-linkedin-news-dlb1c/" target="_blank" rel="noopener">linkedin.com/pulse/linkedin-jobs-rise-2026-25-fastest-growing-roles-us-linkedin-news-dlb1c</a>
+                </div>
+              </div>
+              <div class="source">
+                <span class="source-num">04</span>
+                <div>
+                  <span class="source-title">Indeed Hiring Lab, January 2026 US Labor Market Update: Jobs Mentioning AI Are Growing Amid Broader Hiring Weakness</span>
+                  <span class="source-meta">Published 22 January 2026 · Indeed AI Tracker and US job postings</span>
+                  <a class="source-link" href="https://hiringlab.indeed.com/2026/01/22/january-labor-market-update-jobs-mentioning-ai-are-growing-amid-broader-hiring-weakness/" target="_blank" rel="noopener">hiringlab.indeed.com/2026/01/22/january-labor-market-update-jobs-mentioning-ai-are-growing-amid-broader-hiring-weakness</a>
+                </div>
+              </div>
+              <div class="source">
+                <span class="source-num">05</span>
+                <div>
+                  <span class="source-title">Robert Half, 2026 Technology Job Market: In-Demand Roles and Hiring Trends</span>
+                  <span class="source-meta">2026 · 2026 Salary Guide ranges and US technology job posting analysis</span>
+                  <a class="source-link" href="https://www.roberthalf.com/us/en/insights/research/data-reveals-which-technology-roles-are-in-highest-demand" target="_blank" rel="noopener">roberthalf.com/us/en/insights/research/data-reveals-which-technology-roles-are-in-highest-demand</a>
+                </div>
+              </div>
+              <div class="source">
+                <span class="source-num">06</span>
+                <div>
+                  <span class="source-title">Autodesk, AI Jobs Report 2026</span>
+                  <span class="source-meta">June 2026 · roughly 4 million global job listings · Design &amp; Make industries</span>
+                  <a class="source-link" href="https://adsknews.autodesk.com/app/uploads/2026/06/AI-jobs-report-2026.pdf" target="_blank" rel="noopener">adsknews.autodesk.com/app/uploads/2026/06/AI-jobs-report-2026.pdf</a>
+                </div>
+              </div>
+              <div class="source">
+                <span class="source-num">07</span>
+                <div>
+                  <span class="source-title">AI Dev Jobs, AI Developer Jobs Report 2026</span>
+                  <span class="source-meta">Updated 26 December 2026 · 9,038 active listings across 470 companies · company career pages</span>
+                  <a class="source-link" href="https://aidevboard.com/research/ai-jobs-report-2026" target="_blank" rel="noopener">aidevboard.com/research/ai-jobs-report-2026</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <div class="wrap">
+    <footer class="footer">
+      <div class="footer-row">
+        <p>Prepared 26 December 2026 · US focus unless noted · Counts are a snapshot and will change.</p>
+        <p><a href="#top">Back to top</a></p>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var numberFormat = new Intl.NumberFormat('en-US');
+      var metricButtons = Array.prototype.slice.call(document.querySelectorAll('[data-metric]'));
+      var rankList = document.getElementById('rank-list');
+      var chartStatus = document.getElementById('chart-status');
+
+      function renderChart(metric) {
+        if (!rankList) return;
+        var rows = Array.prototype.slice.call(rankList.querySelectorAll('.rank-row'));
+        var sorted = rows.slice().sort(function (a, b) {
+          return Number(b.getAttribute('data-' + metric)) - Number(a.getAttribute('data-' + metric));
+        });
+        var top = sorted.slice(0, 12);
+        var max = Number(top[0].getAttribute('data-' + metric));
+
+        sorted.forEach(function (row, index) {
+          row.hidden = index >= 12;
+        });
+
+        top.forEach(function (row, index) {
+          var value = Number(row.getAttribute('data-' + metric));
+          var fill = row.querySelector('.rank-fill');
+          var indexEl = row.querySelector('.rank-index');
+          var valueEl = row.querySelector('[data-value]');
+          if (fill) fill.style.setProperty('--pct', (value / max).toFixed(4));
+          if (indexEl) indexEl.textContent = String(index + 1).padStart(2, '0');
+          if (valueEl) valueEl.textContent = numberFormat.format(value);
+        });
+
+        sorted.forEach(function (row) {
+          rankList.appendChild(row);
+        });
+
+        if (chartStatus) {
+          chartStatus.textContent = metric === 'd30'
+            ? 'Showing top 12 roles by postings in the last 30 days.'
+            : 'Showing top 12 roles by all live listings.';
+        }
+      }
+
+      metricButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          var metric = button.getAttribute('data-metric');
+          metricButtons.forEach(function (item) {
+            item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+          });
+          renderChart(metric);
+        });
+      });
+
+      if (metricButtons.length) renderChart('d30');
+
+      var filterButtons = Array.prototype.slice.call(document.querySelectorAll('[data-filter]'));
+      var tableRows = Array.prototype.slice.call(document.querySelectorAll('#role-table tbody tr'));
+      var tableCount = document.getElementById('table-count');
+
+      function filterTable(category) {
+        var shown = 0;
+        tableRows.forEach(function (row) {
+          var match = category === 'all' || row.getAttribute('data-category') === category;
+          row.hidden = !match;
+          if (match) shown += 1;
+        });
+        if (tableCount) {
+          tableCount.textContent = 'Showing ' + shown + ' of ' + tableRows.length + ' roles.';
+        }
+      }
+
+      filterButtons.forEach(function (button) {
+        button.addEventListener('click', function () {
+          var category = button.getAttribute('data-filter');
+          filterButtons.forEach(function (item) {
+            item.setAttribute('aria-pressed', item === button ? 'true' : 'false');
+          });
+          filterTable(category);
+        });
+      });
+
+      if (filterButtons.length) filterTable('all');
+    }());
+  </script>
+</body>
+</html>

@@ -10,7 +10,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.6</span></nav>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.6</span></nav>
     <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
   </header>
   <div class="overlay" id="overlay"></div>
@@ -18,19 +18,17 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Caching, batching &amp; fallback models</h1>
-      <p class="lede">Production LLM gateways achieve low unit cost, high throughput, and five-nines availability through four pillars: exact/prefix caching, async Batch APIs &amp; concurrency tuning, circuit-breaker fallback cascades, and price/latency-tiered model routing.</p>
+      <p class="lede">Production LLM gateways achieve low cost, high throughput, and five-nines availability via four layers: exact/prefix caching, async Batch APIs &amp; continuous batching, circuit-breaker failovers, and tiered model routing.</p>
       <div class="meta-row">
         <span class="badge score-4">Importance 4/5 · strong</span>
-        <span class="badge">7 syllabus subtopics</span>
-        <span class="badge">Notebook 3</span>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Combine ACL-isolated exact caching and byte-identical provider prefix caching for 50–90% savings; avoid naive semantic caching where negation or entity IDs flip meaning; push offline work to 50%-off Batch APIs; and guard providers with circuit breakers, evaluated fallbacks, and tiered routing.”
+        <strong>Interview one-liner:</strong> “Use ACL-isolated exact caching and byte-identical prefix caching for 50–90% savings; avoid naive semantic caching where negation or IDs flip meaning; push async jobs to 50%-off Batch APIs; and wrap providers in circuit breakers + evaluated fallback cascades.”
       </div>
 
       <div class="syllabus-map">
-        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <p class="syllabus-map-title">Syllabus coverage</p>
         <div class="syllabus-pills">
           <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Semantic vs exact/prefix cache</a>
           <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Batch/async offline APIs</a>
@@ -44,40 +42,46 @@
 
       <h2 id="s1">1. Semantic vs. exact/prefix caching &amp; invalidation</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.1</span> Comparing the three response/context cache patterns</h3>
+        <h3><span class="sub-num">6.1</span> Cache layers &amp; invalidation rules</h3>
         <table>
-          <thead><tr><th>Cache Type</th><th>Mechanism</th><th>Invalidation &amp; Risk</th></tr></thead>
+          <thead><tr><th>Layer</th><th>Mechanism</th><th>Savings &amp; Primary Risk</th></tr></thead>
           <tbody>
-            <tr><td><strong>Provider Prefix / Prompt Cache</strong></td><td>Reuses prefilled KV states for an exact prefix (<code>Tools &rarr; System &rarr; Static Docs</code>) above ~1,024 tokens.</td><td>Auto-expires after TTL (5–60 min). Any byte change early invalidates everything downstream.</td></tr>
-            <tr><td><strong>Exact Response Cache</strong></td><td>SHA-256 hash lookup in Redis for identical normalized requests.</td><td>Invalidate on prompt/schema/model version bump, doc re-index, or TTL expiry. Zero false hits.</td></tr>
-            <tr><td><strong>Semantic Cache</strong></td><td>Vector similarity search over prior queries (e.g., cosine &gt; 0.94).</td><td><strong>Danger:</strong> “Can I cancel?” vs. “Can I <em>not</em> cancel?” or “Order 123” vs. “Order 124” score ~0.95! Only safe for low-risk FAQ with cross-encoder/entity checks.</td></tr>
+            <tr><td><strong>Prefix / Prompt Cache</strong></td><td>Provider reuses KV states for matching prefix (<code>Tools &rarr; System &rarr; Static Docs</code>) above ~1,024 tokens.</td><td>50–90% input discount + faster TTFT; any early edit invalidates downstream prefix.</td></tr>
+            <tr><td><strong>Exact Response Cache</strong></td><td>SHA-256 hash in Redis over canonical normalized request.</td><td>100% LLM cost saved; zero false hits; must include ACLs &amp; doc hashes.</td></tr>
+            <tr><td><strong>Retrieval / Embedding Cache</strong></td><td>Caches query vectors and top-k chunk IDs in Redis.</td><td>Saves DB/embedding hops; invalidate on re-index or permission change.</td></tr>
+            <tr><td><strong>Semantic Cache</strong></td><td>Vector similarity match (&gt;0.94 cosine) over prior queries.</td><td><strong>High risk:</strong> “Can I cancel?” vs. “Can I <em>not</em> cancel?” or “Order 123” vs. “124” score ~0.95! Gate with negation/entity verification.</td></tr>
           </tbody>
         </table>
       </div>
 
       <h2 id="s2">2. Batch/async endpoints for high-throughput offline jobs</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.2</span> 50%-off Batch APIs (OpenAI, Anthropic, Gemini)</h3>
-        <p>Upload a JSONL batch where each line carries a unique <code>custom_id</code>. Providers backfill during off-peak capacity with an asynchronous <strong>up-to-24-hour SLA</strong> at a <strong>50% token discount</strong> (which stacks with prompt caching!), bypassing live RPM/TPM limits for nightly evals, classification, and enrichment.</p>
+        <h3><span class="sub-num">6.2</span> Commercial Batch APIs (50% discount)</h3>
+        <ul>
+          <li><strong>How it works:</strong> upload a JSONL file with a unique <code>custom_id</code> per line; provider schedules during off-peak capacity.</li>
+          <li><strong>Economics &amp; SLA:</strong> OpenAI, Anthropic, and Gemini all offer a <strong>50% token discount</strong> with an up-to-<strong>24-hour</strong> turnaround (stacks with prompt caching!).</li>
+          <li><strong>Best fit:</strong> nightly evals, bulk classification, dataset synthesis, and document enrichment outside live RPM/TPM limits.</li>
+        </ul>
       </div>
 
       <h2 id="s3">3. Request batching &amp; concurrency tuning</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.3</span> Application micro-batching vs. vLLM continuous batching</h3>
+        <h3><span class="sub-num">6.3</span> Client micro-batching vs. vLLM continuous batching</h3>
         <ul>
-          <li><strong>Client-side concurrency tuning:</strong> tune <code>asyncio.Semaphore(N)</code> + <code>httpx.Limits</code> against your org's RPM/TPM headroom, monitoring 429 rate and p95 latency—not blindly setting 1,000 workers.</li>
-          <li><strong>Per-item isolation:</strong> map outputs strictly by item ID (never positional array index alone) and isolate per-item retries so 1 bad record never fails a 50-item batch.</li>
-          <li><strong>Server-side continuous batching (vLLM / SGLang):</strong> swaps completed sequences out and new requests in at every decode iteration (paired with PagedAttention) so short answers aren't blocked by long ones.</li>
+          <li><strong>Client concurrency tuning:</strong> size <code>asyncio.Semaphore(N)</code> + <code>httpx.Limits</code> to RPM/TPM headroom; monitor 429 rate and p95 latency rather than maxing workers blindly.</li>
+          <li><strong>Per-item isolation:</strong> map outputs by explicit item ID (never positional index alone) and retry failed items individually so 1 bad record never fails a batch.</li>
+          <li><strong>Server-side continuous batching (vLLM / SGLang):</strong> swaps finished sequences out and new requests in at every decode iteration + PagedAttention KV paging—eliminates static-batch tail stalls.</li>
         </ul>
       </div>
 
       <h2 id="s4">4. Fallback model chains &amp; routing on error or quality</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.4</span> Circuit breakers, failover &amp; hedged requests</h3>
+        <h3><span class="sub-num">6.4</span> Circuit breakers, failovers &amp; hedged requests</h3>
         <ul>
-          <li><strong>Circuit breaker (<code>CLOSED &rarr; OPEN &rarr; HALF_OPEN</code>):</strong> after N consecutive timeouts/5xx errors, trip <code>OPEN</code> and route immediately to the fallback model for a cooldown window instead of wasting 15s retrying a dead upstream.</li>
-          <li><strong>Quality / schema fallback:</strong> if a fast/cheap primary fails Pydantic validation after repair or returns low confidence, escalate to a stronger secondary model.</li>
-          <li><strong>Hedged requests:</strong> for strict p99 SLOs, fire a backup call if TTFT stalls past e.g. 900ms and take whichever completes first.</li>
+          <li><strong>Circuit breaker (<code>CLOSED &rarr; OPEN &rarr; HALF_OPEN</code>):</strong> after N timeouts/5xx errors, trip <code>OPEN</code> for a cooldown (e.g., 30s) and fail over immediately instead of burning 15s waiting on a dead primary.</li>
+          <li><strong>Quality/schema fallback:</strong> if a cheap primary fails Pydantic repair or returns low confidence, escalate once to a stronger secondary model.</li>
+          <li><strong>Hedged requests:</strong> for strict p99 SLOs, fire a backup call if TTFT stalls past e.g. 900ms and cancel whichever finishes second (doubles tail-5% cost, slashes p99).</li>
+          <li><strong>Degraded responses:</strong> return cached answer, static notice, or async queue ticket cleanly when all providers fail.</li>
         </ul>
       </div>
 
@@ -107,18 +111,21 @@ class CircuitBreaker:
 
       <h2 id="s5">5. Model families with price/latency tiers for smart routing</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.5</span> Capability-based routing &amp; cascades</h3>
-        <p>Do not send every query to a frontier reasoning model. Group models into logical tiers—<strong>Fast/Mini</strong> (routing, extraction, simple FAQ), <strong>Mid/Workhorse</strong> (RAG synthesis, standard tool use), and <strong>Frontier/Reasoning</strong> (hard coding, complex multi-step planning)—and route via a cheap classifier or cascade escalation.</p>
-        <div class="gfg-key"><strong>Mandatory check:</strong> Every model in a fallback or routing tier must pass your golden eval and strict-JSON tests; a cheap fallback that breaks schemas creates a silent outage.</div>
+        <h3><span class="sub-num">6.5</span> Capability-based tiers &amp; cascades</h3>
+        <ul>
+          <li><strong>Three logical tiers:</strong> <em>Fast/Mini</em> (routing, extraction, FAQ), <em>Workhorse</em> (RAG synthesis, standard tools), and <em>Frontier/Reasoning</em> (hard coding, planning).</li>
+          <li><strong>Cascade routing:</strong> send easy queries to Fast/Mini; escalate only on low confidence or validation failure.</li>
+          <li><strong>Mandatory eval rule:</strong> every fallback model in a tier must pass your golden eval and strict-JSON suite—an untested fallback causes silent outages.</li>
+        </ul>
       </div>
 
       <h2 id="s6">6. Idempotency, deduplication &amp; cache-key design</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.6</span> Zero-leakage cache keys &amp; duplicate prevention</h3>
+        <h3><span class="sub-num">6.6</span> Zero-leakage keys &amp; singleflight deduplication</h3>
         <ul>
-          <li><strong>Cache key inputs:</strong> always include <code>tenant_id</code>, sorted <code>acl_scope</code>, <code>model</code>, <code>prompt_version</code>, <code>schema_version</code>, <code>temperature</code>, retrieved <code>doc_fingerprints</code>, and canonicalized <code>messages</code>.</li>
-          <li><strong>In-flight deduplication (singleflight):</strong> coalesce identical concurrent requests (e.g., 50 users clicking “Summarize” on the same newly published doc) so only 1 LLM call runs.</li>
-          <li><strong>Idempotency keys:</strong> attach deterministic keys to batch/async writes and tool side effects so retries never double-bill or double-write.</li>
+          <li><strong>Mandatory key fields:</strong> <code>tenant_id</code>, sorted <code>acl_scope</code>, <code>model</code>, <code>prompt_version</code>, <code>schema_version</code>, <code>temperature</code>, retrieved <code>doc_fingerprints</code>, and canonical <code>messages</code>.</li>
+          <li><strong>Singleflight deduplication:</strong> coalesce identical concurrent requests (e.g., 50 users clicking “Summarize” on the same doc) so only 1 LLM call runs.</li>
+          <li><strong>Write idempotency:</strong> pass deterministic keys on batch/tool writes so retries never duplicate charges or tickets.</li>
         </ul>
       </div>
 
@@ -136,53 +143,94 @@ def build_cache_key(*, tenant_id: str, acl: tuple[str, ...], prompt_ver: str,
 
       <h2 id="s7">7. Evaluating cached-response staleness &amp; safety</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.7</span> Cache quality metrics</h3>
+        <h3><span class="sub-num">6.7</span> Cache quality &amp; security audits</h3>
         <ul>
-          <li><strong>Cross-tenant leakage tests:</strong> automated CI test proving Tenant B never receives Tenant A's cached answer.</li>
-          <li><strong>Stale-hit rate &amp; TTL tuning:</strong> sample cached responses against fresh RAG/model runs; purge cache namespaces whenever underlying documents or permissions update.</li>
-          <li><strong>Semantic false-hit audit:</strong> test negation pairs and parameter-swapped queries before ever turning on semantic caching.</li>
+          <li><strong>Tenant isolation CI tests:</strong> verify Tenant B never hits Tenant A's cached answer.</li>
+          <li><strong>Stale-hit rate &amp; TTL:</strong> sample cached responses against fresh RAG runs; purge cache namespaces immediately on doc/permission updates (“cache forever” is a RAG bug).</li>
+          <li><strong>Semantic false-hit suite:</strong> test negation pairs and entity-ID swaps before enabling semantic caching.</li>
         </ul>
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 3 contrasts good vs. cache-busting prefix order, demonstrates a semantic-cache negation failure, and runs a <code>CLOSED/OPEN/HALF_OPEN</code> circuit breaker with fallback recovery.
+        <strong>Try it in Colab:</strong> Notebook 3 simulates prefix-cache hits vs. timestamp misses, semantic-cache negation failure, and a full circuit-breaker failover.
       </div>
       <div class="btn-row">
         <a class="colab-btn" href="colabs/03_tokens_latency_cost_caching_fallback.ipynb" download>Download Notebook 3</a>
-        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
       </div>
 
       <h2>Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
-      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports. Primary compilation: <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">AI engineering interview questions by company</a>.</div>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
 
       <details class="qa">
         <summary>1. Dialogues average 180 messages. Design the cache that sits between turns.<span class="qmeta">Reported at Character.AI</span></summary>
-        <div class="answer"><p>Use KV/prefix caching anchored on the immutable prefix, append turns strictly at the tail, and route sessions with consistent hashing on <code>conversation_id</code> so turns hit replicas holding that dialogue's warm KV state.</p></div>
+        <div class="answer"><ul>
+          <li>Anchor KV/prefix caching on the immutable prefix (persona + pinned facts + older summary); append turns strictly at the tail.</li>
+          <li>Use consistent hashing on <code>conversation_id</code> so turns route to replicas holding that dialogue's warm KV cache.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>2. Explain prefix/prompt caching and what invalidates a cached prefix.<span class="qmeta">Reported at Moonshot AI / Character.AI</span></summary>
-        <div class="answer"><p>Prefix caching reuses KV tensors for exact matching prefixes above a minimum threshold (~1,024 tokens). Any edit early in tools, system prompt, or history invalidates everything downstream.</p></div>
+        <div class="answer"><ul>
+          <li>Reuses KV tensors for exact matching prefixes above ~1,024 tokens across a 5–60 min TTL.</li>
+          <li>Any byte edit early in tools, system prompt, or history invalidates everything downstream—keep <code>Tools &rarr; Static System &rarr; Tail</code> order.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>3. Design an LLM gateway: routing, failover, caching, budgets, and rate limits.<span class="qmeta">Reported at Perplexity / Palantir</span></summary>
-        <div class="answer"><p>Centralize normalized adapters, Redis TPM/RPM token buckets + budgets, ACL-scoped exact/prefix caching, sliding-window circuit breakers + capability-based fallback chains, and OpenTelemetry traces.</p></div>
+        <div class="answer"><ul>
+          <li>Centralize normalized provider adapters, Redis TPM/RPM token buckets + tenant budgets, ACL-scoped exact/prefix caching, sliding-window circuit breakers + capability-based fallback routing, and OpenTelemetry logs.</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>4. A base model you depend on is deprecated in 60 days. How do you swap without regressions?<span class="qmeta">Reported at Databricks</span></summary>
-        <div class="answer"><p>Run golden + trajectory + strict-schema + safety evals on candidate replacements, shadow-test mirrored traffic, and canary 5% &rarr; 25% &rarr; 100% with automated rollback on p95 or schema-error spikes.</p></div>
+        <summary>4. Support multiple providers including restricted deployments where only some models exist. How do you route?<span class="qmeta">Reported at Palantir</span></summary>
+        <div class="answer"><ul>
+          <li>Use capability profiles (<code>tier="strict_json_reasoning"</code>) resolved against region/compliance/clearance constraints, pre-validating every allowed model against your evals.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>5. A base model you depend on is deprecated in 60 days. How do you swap without regressions?<span class="qmeta">Reported at Databricks</span></summary>
+        <div class="answer"><ul>
+          <li>Run golden + trajectory + strict-schema + safety evals on candidate models, shadow-test mirrored prod traffic, and canary 5% &rarr; 25% &rarr; 100% with automatic rollback.</li>
+        </ul></div>
+      </details>
+
+      <h3>General interview questions</h3>
+      <details class="qa">
+        <summary>1. What belongs in an LLM response cache key?</summary>
+        <div class="answer"><ul>
+          <li>Tenant/ACL scope, pinned model, prompt/schema versions, temperature/tools, retrieved doc fingerprints, and canonical messages.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>2. When is semantic caching safe (and when is it dangerous)?</summary>
+        <div class="answer"><ul>
+          <li>Safe only for low-risk static FAQ with cross-encoder/entity checks; dangerous for policy, negation-sensitive, financial, or user-specific queries.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>3. How does a circuit breaker complement exponential backoff retries?</summary>
+        <div class="answer"><ul>
+          <li>Retries handle isolated blips; circuit breakers handle outages by failing fast to the fallback in &lt;1ms instead of hanging 15s per user.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>4. What are the risks of batching LLM requests?</summary>
+        <div class="answer"><ul>
+          <li>Partial failures, response-order mismatch, slow-item tail stalls, and burst 429s—map by ID, isolate per-item retries, and use Batch APIs for async jobs.</li>
+        </ul></div>
       </details>
 
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
-          <li><strong>Caching:</strong> exact + prefix caches are safe when ACL/version-keyed; semantic caching needs negation/entity guards.</li>
-          <li><strong>Batching:</strong> 50%-off Batch APIs for 24h async jobs; bounded semaphore + per-item IDs for interactive batches.</li>
-          <li><strong>Resilience:</strong> <code>CLOSED/OPEN/HALF_OPEN</code> circuit breakers + evaluated tiered fallbacks.</li>
+          <li><strong>Cache safety:</strong> exact + prefix caches with tenant ACLs &amp; versioned keys; guard semantic caches against negation.</li>
+          <li><strong>Batching:</strong> 50%-off Batch APIs for 24h async jobs; bounded concurrency + ID mapping for live batches.</li>
+          <li><strong>Resilience:</strong> <code>CLOSED/OPEN/HALF_OPEN</code> circuit breakers + evaluated fallback tiers.</li>
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> omitting tenant ACLs or document hashes from cache keys, semantic caching on negated/parameterized queries, and un-evaluated fallback models breaking strict JSON.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> caching across tenant ACLs, forgetting doc hashes in RAG cache keys, naive semantic caching on parameterized queries, and un-evaluated fallback models breaking JSON.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>

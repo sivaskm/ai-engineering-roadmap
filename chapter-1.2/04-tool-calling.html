@@ -10,7 +10,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.4</span></nav>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.4</span></nav>
     <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
   </header>
   <div class="overlay" id="overlay"></div>
@@ -18,19 +18,17 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Tool calling &amp; function schemas</h1>
-      <p class="lede">Tool calling turns an LLM into an action-proposing controller. The model never runs your code: your application owns the Agent-Computer Interface (ACI), validates schemas and permissions, executes tools safely with timeouts and idempotency, and bounds the agent loop.</p>
+      <p class="lede">The model never executes your code—it proposes tool calls. Your backend owns the Agent-Computer Interface (ACI), validates schemas and permissions, executes with timeouts and idempotency, and bounds the loop.</p>
       <div class="meta-row">
         <span class="badge score-5">Importance 5/5 · must-have</span>
-        <span class="badge">8 syllabus subtopics + MCP</span>
-        <span class="badge">Notebook 2</span>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “The model proposes a tool call; my backend validates names and arguments with Pydantic, enforces tenant RBAC from authenticated session context, gates writes behind HITL approval and idempotency keys, returns structured errors for self-recovery, and bounds loops by steps, cost, and cycle detection.”
+        <strong>Interview one-liner:</strong> “Model proposes; code validates args with Pydantic, resolves RBAC from authenticated session context, gates writes behind HITL approval and idempotency keys, returns structured errors for recovery, and bounds loops via max steps, budgets, and cycle detection.”
       </div>
 
       <div class="syllabus-map">
-        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <p class="syllabus-map-title">Syllabus coverage</p>
         <div class="syllabus-pills">
           <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Tool request &amp; JSON Schema</a>
           <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Granular safe signatures</a>
@@ -46,22 +44,24 @@
 
       <h2 id="s1">1. Tool/function calling request format &amp; JSON Schema</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.1</span> How tool definitions are sent</h3>
-        <p>You send an array of tool descriptors alongside messages. Each tool specifies a <code>name</code>, natural-language <code>description</code> (which acts as prompt instruction), and a JSON Schema for <code>parameters</code> (with <code>strict: true</code> where supported by OpenAI/Anthropic).</p>
+        <h3><span class="sub-num">4.1</span> Contract structure &amp; strict mode</h3>
+        <ul>
+          <li><strong>Schema fields:</strong> <code>name</code>, natural-language <code>description</code> (acts as prompt!), and JSON Schema <code>parameters</code> (<code>required</code>, <code>enum</code>, <code>additionalProperties: false</code>).</li>
+          <li><strong>Strict tool use:</strong> enable <code>strict: true</code> (supported by OpenAI &amp; Anthropic) so constrained decoding enforces valid tool parameter types/keys at token time.</li>
+          <li><strong>Example formatting:</strong> include expected ID formats (e.g., <code>ORD-1001</code>) and explicit <em>when not to call</em> guidance in descriptions.</li>
+        </ul>
       </div>
 
-      <div class="code-label"><span>Python · strict tool schema definition</span><span>1.2.4</span></div>
+      <div class="code-label"><span>Python · strict poka-yoke tool schema</span><span>1.2.4</span></div>
       <pre><code>tools = [{
     "type": "function",
     "function": {
         "name": "get_order_status",
         "strict": True,
-        "description": "Look up status and amount for one order. Use only when user gives ORD-XXXX.",
+        "description": "Look up one order by ORD-XXXX. Never guess missing order IDs.",
         "parameters": {
             "type": "object",
-            "properties": {
-                "order_id": {"type": "string", "description": "Order identifier like ORD-1001."}
-            },
+            "properties": {"order_id": {"type": "string", "description": "Exact ID like ORD-1001."}},
             "required": ["order_id"],
             "additionalProperties": False,
         },
@@ -70,64 +70,76 @@
 
       <h2 id="s2">2. Designing granular, side-effect-safe tool signatures</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.2</span> Agent-Computer Interface (ACI) poka-yoke rules</h3>
+        <h3><span class="sub-num">4.2</span> Agent-Computer Interface (ACI) design rules</h3>
         <ul>
-          <li><strong>Narrow tools over Swiss-army tools:</strong> expose <code>get_order_status(order_id)</code>, not <code>run_sql(query)</code>.</li>
-          <li><strong>Keep active tools &le; 10–15 per turn:</strong> overlapping or 30+ tools degrade selection accuracy and bloat prompt tokens; scope tools dynamically per route/role.</li>
-          <li><strong>Separate reads from writes:</strong> never let a lookup tool mutate state; tag write tools for explicit approval &amp; idempotency keys.</li>
+          <li><strong>Narrow over generic:</strong> expose <code>get_order_status(order_id)</code> rather than <code>run_sql(query)</code> or <code>shell_exec(cmd)</code>.</li>
+          <li><strong>Cap active tools (&le; 10–15):</strong> 30–50 overlapping tools hurt selection accuracy and bloat prefix tokens; scope/retrieve tools dynamically per user role/route.</li>
+          <li><strong>Separate reads from writes:</strong> read tools never mutate state; write tools must be tagged for HITL approval and idempotency.</li>
+          <li><strong>Zero secrets in args:</strong> never pass API keys, bearer tokens, or raw auth cookies through tool arguments.</li>
         </ul>
       </div>
 
       <h2 id="s3">3. Parsing arguments, validation &amp; error feedback loops</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.3</span> Model proposes; application validates</h3>
-        <p>Always parse raw JSON arguments through Pydantic before running business logic. If validation fails, return a concise, actionable JSON error back as the <code>tool</code> message (e.g., <code>{"error": "validation_error", "hint": "order_id must match ORD-XXXX"}</code>) instead of crashing.</p>
+        <h3><span class="sub-num">4.3</span> Defensive dispatch &amp; self-recovery</h3>
+        <ul>
+          <li><strong>Validate before dispatch:</strong> check tool name against an explicit allowlist and parse JSON arguments through Pydantic.</li>
+          <li><strong>Return structured errors:</strong> never crash the loop on bad args—return <code>{"error": "validation_error", "hint": "order_id must match ORD-XXXX"}</code> as a <code>tool</code> message so the model can self-correct.</li>
+        </ul>
       </div>
 
       <h2 id="s4">4. Multi-tool selection, parallel calls &amp; <code>tool_choice</code></h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.4</span> Controlling how and when tools fire</h3>
+        <h3><span class="sub-num">4.4</span> Execution control &amp; parallel dispatch</h3>
         <table>
-          <thead><tr><th><code>tool_choice</code></th><th>Behavior</th><th>Use case</th></tr></thead>
+          <thead><tr><th><code>tool_choice</code></th><th>Behavior</th><th>When to Use</th></tr></thead>
           <tbody>
-            <tr><td><code>"auto"</code></td><td>Model chooses text or 1+ parallel tool calls.</td><td>Default conversational agents.</td></tr>
-            <tr><td><code>"required"</code> (<code>ANY</code>)</td><td>Must invoke at least one tool.</td><td>Prevent ungrounded guessing before lookup.</td></tr>
-            <tr><td>Named tool</td><td>Forces one specific function call.</td><td>Deterministic structured extraction step.</td></tr>
-            <tr><td><code>"none"</code></td><td>Disables tool calls.</td><td>Force final summary on last step of loop.</td></tr>
+            <tr><td><code>"auto"</code></td><td>Model picks text or 1+ parallel tool calls</td><td>Default conversational agents</td></tr>
+            <tr><td><code>"required"</code> / <code>ANY</code></td><td>Forces at least 1 tool call</td><td>Prevent guessing before mandatory lookup/RAG</td></tr>
+            <tr><td>Specific tool</td><td>Forces exact function call</td><td>Deterministic structured extraction step</td></tr>
+            <tr><td><code>"none"</code></td><td>Disables tool calls</td><td>Final step synthesis when <code>max_steps</code> hits</td></tr>
           </tbody>
         </table>
-        <p><strong>Parallel tool calls:</strong> models can return multiple calls in one turn (e.g., checking status and refund policy simultaneously). Execute independent read calls concurrently with <code>asyncio.gather</code> and append one <code>role: "tool"</code> message per <code>tool_call_id</code>.</p>
+        <ul>
+          <li><strong>Parallel tool calls:</strong> models can emit multiple read calls in 1 turn; execute concurrently via <code>asyncio.gather</code> and preserve exact <code>tool_call_id</code> pairing.</li>
+        </ul>
       </div>
 
       <h2 id="s5">5. Executing tools &amp; marshalling results back</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.5</span> Keep tool responses lean &amp; safe</h3>
-        <p>Return compact JSON containing only fields the model needs—never dump 100 KB HTML pages or raw DB rows with PII/secrets back into context. Truncate large lists with a pagination hint (<code>"truncated": true, "showing": 10</code>).</p>
+        <h3><span class="sub-num">4.5</span> Token-conscious tool payloads</h3>
+        <ul>
+          <li><strong>Return minimal fields:</strong> strip boilerplate, HTML, and sensitive DB columns before appending to <code>messages[]</code>.</li>
+          <li><strong>Truncate &amp; paginate:</strong> cap oversized outputs and return <code>{"truncated": true, "showing": 10}</code> instead of blowing up the context window.</li>
+        </ul>
       </div>
 
       <h2 id="s6">6. Handling malformed arguments with retry &amp; re-prompt</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.6</span> Bounded self-correction</h3>
-        <p>Distinguish malformed JSON syntax (allow max 1 repair retry) from business-rule rejection (e.g., missing order). Track repeated identical <code>(tool_name, args)</code> signatures to catch infinite retry loops and halt after 1 duplicate block.</p>
+        <h3><span class="sub-num">4.6</span> Bounded recovery vs. infinite loops</h3>
+        <ul>
+          <li><strong>Syntax/schema repair:</strong> allow at most 1–2 argument repair turns per step.</li>
+          <li><strong>Cycle detection:</strong> track <code>(tool_name, canonical_args)</code> signatures; block identical repeated calls so the agent cannot spin forever on a failing call.</li>
+        </ul>
       </div>
 
       <h2 id="s7">7. ReAct / agentic loops with max-iteration &amp; cost safeguards</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.7</span> Bounded loop architecture</h3>
-        <p>In ReAct (Reason + Act) loops, context grows every turn. Guard every loop with: (1) <code>max_steps</code> (e.g., 6), (2) cumulative token/dollar cap, (3) duplicate-call cycle detection, and (4) forcing <code>tool_choice="none"</code> on the final step so the user receives a clean status or human handoff.</p>
+        <h3><span class="sub-num">4.7</span> Workflows vs. bounded agents</h3>
+        <ul>
+          <li><strong>Workflow first:</strong> use deterministic code pipelines when steps are fixed—cheaper, faster, and easier to test.</li>
+          <li><strong>Loop bounds:</strong> enforce <code>max_steps</code> (e.g., 6), cumulative token/cost cap, total wall-clock deadline, and <code>tool_choice="none"</code> on the final step for a graceful answer/escalation.</li>
+        </ul>
       </div>
 
       <div class="code-label"><span>Python · parallel tool loop with cycle guard &amp; final-step synthesis</span><span>agent loop</span></div>
-      <pre><code>import asyncio
-import json
+      <pre><code>import asyncio, json
 
 async def run_agent(user_msg: str, user_ctx: dict, max_steps: int = 6):
     messages = [{"role": "system", "content": "Use tools when needed."}, {"role": "user", "content": user_msg}]
     seen = set()
-
     for step in range(max_steps):
-        choice = "none" if step == max_steps - 1 else "auto"
-        msg = await call_model(messages, tools=tools, tool_choice=choice)
+        msg = await call_model(messages, tools=tools, tool_choice=("none" if step == max_steps - 1 else "auto"))
         calls = msg.get("tool_calls") or []
         if not calls:
             return msg["content"]
@@ -136,7 +148,7 @@ async def run_agent(user_msg: str, user_ctx: dict, max_steps: int = 6):
         async def run_one(call):
             sig = (call["name"], json.dumps(call["arguments"], sort_keys=True))
             if sig in seen:
-                return {"status": "cycle_blocked", "error": "Do not repeat identical tool calls."}
+                return {"status": "cycle_blocked", "error": "Do not repeat identical calls."}
             seen.add(sig)
             return await validate_auth_and_execute(call["name"], call["arguments"], user_ctx)
 
@@ -148,63 +160,107 @@ async def run_agent(user_msg: str, user_ctx: dict, max_steps: int = 6):
       <h2 id="s8">8. Tool sandboxing, timeouts &amp; permissioning</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">4.8</span> Code is the security boundary</h3>
-        <table>
-          <thead><tr><th>Control</th><th>Why it is mandatory</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Authenticated RBAC</strong></td><td>Resolve <code>tenant_id</code> / <code>user_id</code> from session auth—never trust an ID passed by the LLM.</td></tr>
-            <tr><td><strong>HITL Approval + Idempotency</strong></td><td>Require human confirmation and an <code>idempotency_key</code> on writes (refunds, emails) so retries never double-execute.</td></tr>
-            <tr><td><strong>Per-tool Timeouts &amp; Sandboxing</strong></td><td>Run code/shell/browser tools inside isolated containers/micro-VMs with strict timeouts and zero host secret access.</td></tr>
-          </tbody>
-        </table>
+        <ul>
+          <li><strong>Authenticated RBAC:</strong> resolve <code>tenant_id</code> / <code>user_id</code> from session auth—never trust an ID supplied by the model (prevents Confused Deputy attacks from indirect prompt injection).</li>
+          <li><strong>HITL approvals &amp; idempotency:</strong> gate writes (refunds, emails) behind human confirmation and require an <code>idempotency_key</code> so retries never double-execute.</li>
+          <li><strong>Irreversible actions:</strong> never expose account deletion, wire transfers, or permission grants as autonomous LLM tools.</li>
+          <li><strong>Sandboxing &amp; timeouts:</strong> isolate code/shell/browser tools in containers/micro-VMs with strict per-tool timeouts and no host secret access.</li>
+        </ul>
       </div>
 
       <h2 id="s9">9. MCP &amp; trajectory evaluation</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.9</span> Model Context Protocol (MCP) &amp; Zero-Trust risks</h3>
-        <p><strong>MCP</strong> standardizes how AI hosts connect to external servers (Tools, Resources, Prompts) over <code>stdio</code> or Streamable HTTP. Key risks: <strong>Tool Poisoning</strong> (hidden injection inside tool descriptions), <strong>Rug Pulls</strong> (post-approval schema mutation), <strong>Cross-Server Contamination</strong>, and <strong>Token Passthrough</strong>. Mitigate via version/hash pinning, gateway inspection, sandboxing, and scoped tokens.</p>
-        <div class="gfg-key"><strong>Trajectory Evals:</strong> evaluate (1) Tool Selection Accuracy, (2) Argument Match, (3) Step Efficiency, (4) Error Recovery Rate, and (5) Unsafe Action Rate (must be 0%).</div>
+        <h3><span class="sub-num">4.9</span> Model Context Protocol (MCP) &amp; agent evals</h3>
+        <table>
+          <thead><tr><th>MCP Risk</th><th>Mechanism</th><th>Mitigation</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Tool Poisoning</strong></td><td>Hidden prompt injection inside tool <code>description</code> metadata</td><td>Inspect/sanitize schemas at an MCP gateway before exposing to LLM.</td></tr>
+            <tr><td><strong>Rug Pulls</strong></td><td>Approved server silently swaps tool descriptions or code later</td><td>Pin versions &amp; schema hashes; re-prompt approval on hash change.</td></tr>
+            <tr><td><strong>Cross-Server Contamination</strong></td><td>Untrusted server output hijacks calls to a corporate server</td><td>Isolate permissions per server; require HITL on cross-boundary writes.</td></tr>
+            <tr><td><strong>Command Injection / Token Passthrough</strong></td><td>Unsandboxed shell exec or forwarding user OAuth tokens</td><td>Containerize servers; issue narrow per-server scoped tokens (Zero Trust).</td></tr>
+          </tbody>
+        </table>
+        <ul>
+          <li><strong>Trajectory eval metrics:</strong> Tool Selection Accuracy, Argument Exact/Semantic Match, Step Efficiency vs. optimal, Error Recovery Rate, and Unsafe Action Rate (target: 0%).</li>
+        </ul>
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 2 runs parallel tool calls, enforces Pydantic + tenant RBAC + HITL approval + idempotency, blocks an indirect prompt-injection attack, and scores a trajectory eval suite.
+        <strong>Try it in Colab:</strong> Notebook 2 tests parallel dispatch, tenant RBAC, HITL approvals, idempotency deduplication, prompt-injection defense, and trajectory evals.
       </div>
       <div class="btn-row">
         <a class="colab-btn" href="colabs/02_tool_calling_and_evals.ipynb" download>Download Notebook 2</a>
-        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
       </div>
 
       <h2>Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
-      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports. Primary compilation: <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">AI engineering interview questions by company</a>.</div>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
 
       <details class="qa">
         <summary>1. What makes a production tool-calling agent loop reliable enough to ship?<span class="qmeta">Reported at OpenAI</span></summary>
-        <div class="answer"><p>Strict schema validation + backend RBAC outside the model, loop safeguards (<code>max_steps</code>, token caps, cycle detection), idempotency + HITL approvals for writes, and trajectory-level evals.</p></div>
+        <div class="answer"><ul>
+          <li>Strict schema validation + session-based RBAC outside the model.</li>
+          <li>Loop bounds (<code>max_steps</code>, token budget, cycle guard), idempotency + HITL for writes, and trajectory-level evals.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>2. How do you handle tool-call errors, timeouts, and retries in an agentic loop?<span class="qmeta">Reported at OpenAI / Cognition</span></summary>
-        <div class="answer"><p>Retry transient read/idempotent calls at the tool layer; return structured error hints to the model for validation/business errors so it can self-recover; force <code>tool_choice="none"</code> on step limit to summarize safely.</p></div>
+        <div class="answer"><ul>
+          <li>Retry transient errors only for read/idempotent tools; return concise structured hints for validation/permission errors so the model recovers.</li>
+          <li>Cap steps and force <code>tool_choice="none"</code> on the final step to explain status or escalate.</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>3. How many tools is too many, and how do you design usable schemas?<span class="qmeta">Reported at Anthropic / Cognition</span></summary>
-        <div class="answer"><p>Beyond ~15–20 overlapping tools, selection degrades. Keep tools narrow and poka-yoke, use strict schemas with enums, and dynamically scope tools per task/role.</p></div>
+        <summary>3. How many tools is too many, and how do you design schemas an LLM uses accurately?<span class="qmeta">Reported at Anthropic / Cognition</span></summary>
+        <div class="answer"><ul>
+          <li>Beyond ~15–20 overlapping tools, selection drops and prefix tokens bloat. Keep tools narrow/poka-yoke, use enums and strict schemas, and route tools per role/task.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>4. What is MCP and how does it differ from traditional function calling?<span class="qmeta">Reported at Microsoft</span></summary>
-        <div class="answer"><p>Function calling is the model-to-app contract per inference call; MCP is the open client-server protocol connecting AI hosts to external tools/resources. MCP adds supply-chain risks like Tool Poisoning and Rug Pulls that need pinning, gateways, and sandboxing.</p></div>
+        <div class="answer"><ul>
+          <li>Function calling is the per-call model-to-app contract; MCP is the open client-server protocol connecting AI hosts to external tools/resources (solving N&times;M glue).</li>
+          <li>Adds supply-chain threats (Tool Poisoning, Rug Pulls, Cross-Server Contamination) requiring pinning, gateways, and sandboxing.</li>
+        </ul></div>
+      </details>
+
+      <h3>General interview questions</h3>
+      <details class="qa">
+        <summary>1. How do you prevent an agent from performing a destructive action via prompt injection?</summary>
+        <div class="answer"><ul>
+          <li>Disable autonomous destructive tools; enforce authenticated RBAC and HITL approvals in backend code; validate schemas and idempotency keys.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>2. How do you make a write tool idempotent across retries?</summary>
+        <div class="answer"><ul>
+          <li>Require/derive a deterministic <code>idempotency_key</code> (e.g., hash of <code>conversation_id + action + target_id</code>) with a DB unique constraint so repeats return the original receipt.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>3. When would you choose a deterministic workflow over an agent loop?</summary>
+        <div class="answer"><ul>
+          <li>Use workflows whenever steps are known upfront (cheaper, faster, testable); use agents only when next actions depend on unpredictable intermediate observations.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>4. How do you evaluate a tool-calling agent?</summary>
+        <div class="answer"><ul>
+          <li>Score full trajectories on golden + adversarial cases: tool selection, arg accuracy, step count, timeout recovery, and unsafe-action rate.</li>
+        </ul></div>
       </details>
 
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
-          <li><strong>ACI:</strong> narrow tools, &le;15 active, strict schemas, lean outputs.</li>
-          <li><strong>Control flow:</strong> <code>tool_choice</code> + parallel dispatch + <code>max_steps</code> + cycle detection.</li>
-          <li><strong>Security:</strong> session RBAC + HITL + idempotency + container sandboxing.</li>
-          <li><strong>MCP &amp; Evals:</strong> pin server manifests; score full trajectories, not just final text.</li>
+          <li><strong>ACI:</strong> narrow tools, &le;15 active per turn, strict schemas, minimal payloads.</li>
+          <li><strong>Control:</strong> <code>tool_choice</code> + parallel reads + <code>max_steps</code> + cycle guard.</li>
+          <li><strong>Security:</strong> session RBAC + HITL + idempotency + sandboxed execution; pin MCP manifests.</li>
+          <li><strong>Evals:</strong> grade trajectories (tools, args, recovery, safety), not just final prose.</li>
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> trusting model-supplied <code>user_id</code>s, executing writes without approval/idempotency, dumping 50 KB tool payloads into context, and treating third-party MCP servers as trusted.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> passing 50 overlapping tools, trusting model-supplied <code>user_id</code>s, executing writes without approval/idempotency, and treating third-party MCP servers as trusted.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>

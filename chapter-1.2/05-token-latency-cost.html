@@ -10,7 +10,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.5</span></nav>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.5</span></nav>
     <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
   </header>
   <div class="overlay" id="overlay"></div>
@@ -18,19 +18,17 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Token, latency &amp; cost budgets</h1>
-      <p class="lede">Production LLM engineering requires modeling tokenizers, prefill vs. decode physics, hidden reasoning tokens, cache-hit billing, and p95/p99 latency budgets before shipping—and enforcing spend limits and drift alerts after launch.</p>
+      <p class="lede">Every LLM call has a token budget, a latency budget, and unit economics. Model prefill vs. decode physics, hidden reasoning tokens, cache-hit billing, and p95/p99 SLOs before shipping.</p>
       <div class="meta-row">
         <span class="badge score-4">Importance 4/5 · strong</span>
-        <span class="badge">7 syllabus subtopics</span>
-        <span class="badge">Notebook 3</span>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Prefill is compute-bound (drives TTFT); decode is memory-bandwidth-bound (drives TPOT and 3–10&times; higher output pricing). I model uncached input, discounted cached prefix, visible + reasoning output tokens, and stage-by-stage p95 budgets—backed by tenant quotas and drift alerts.”
+        <strong>Interview one-liner:</strong> “Prefill is compute-bound (drives TTFT); decode is memory-bandwidth-bound (drives TPOT and 3–10&times; output pricing). Budget uncached input, discounted cached prefix, visible + reasoning output, and per-stage p95 latency—enforced with tenant quotas and drift alerts.”
       </div>
 
       <div class="syllabus-map">
-        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <p class="syllabus-map-title">Syllabus coverage</p>
         <div class="syllabus-pills">
           <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Tokenizers &amp; BPE encoding</a>
           <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Input vs output pricing</a>
@@ -44,22 +42,25 @@
 
       <h2 id="s1">1. Token counting, tokenizers &amp; BPE/byte-level encoding</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.1</span> Why <code>len(text) / 4</code> is only a rough heuristic</h3>
-        <p>Modern LLMs use <strong>Byte-Pair Encoding (BPE)</strong> or byte-level BPE (e.g., <code>tiktoken</code> with <code>cl100k_base</code> / <code>o200k_base</code>). Frequent English subwords map to 1 token (~4 chars), while JSON formatting, whitespace, UUIDs, code symbols, and non-Latin scripts (Hindi, CJK) split into 1.5–4&times; more tokens.</p>
-        <div class="gfg-key"><strong>Rule:</strong> Use <code>len(text) // 4</code> only for quick back-of-the-envelope estimates; use the model's exact tokenizer or provider token-count API for capacity limits and billing forecasts.</div>
+        <h3><span class="sub-num">5.1</span> Why character heuristics break</h3>
+        <ul>
+          <li><strong>BPE / byte-level BPE:</strong> models split text into subword/byte tokens (e.g., <code>tiktoken</code> <code>cl100k_base</code> / <code>o200k_base</code>).</li>
+          <li><strong>Heuristic limit:</strong> ~4 chars/token holds roughly for English prose, but JSON whitespace, UUIDs, code symbols, and non-Latin scripts (Hindi, CJK) inflate token counts 1.5–4&times;.</li>
+          <li><strong>Window vs. output cap:</strong> context window = total input + output capacity; <code>max_output_tokens</code> caps generation only (you must still budget input so both fit).</li>
+        </ul>
       </div>
 
       <h2 id="s2">2. Input vs. output token pricing &amp; total-cost estimation</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.2</span> Why output tokens cost 3–10&times; more + reasoning &amp; agent traps</h3>
+        <h3><span class="sub-num">5.2</span> Hardware asymmetry, reasoning tokens &amp; agent loops</h3>
         <ul>
-          <li><strong>Hardware asymmetry:</strong> prefill processes all input tokens in parallel (compute-bound GEMMs); decode generates 1 token sequentially per step, reading model weights + KV cache from GPU HBM every time (memory-bandwidth-bound).</li>
-          <li><strong>Hidden reasoning tokens:</strong> reasoning models generate internal thinking tokens billed at <strong>output token rates</strong>!</li>
-          <li><strong>Agent loop compounding:</strong> a 5-turn agent re-sends growing conversation history each step (2K + 4K + 6K + 8K + 10K = 30K input tokens).</li>
+          <li><strong>Why output costs 3–10&times; more:</strong> prefill runs parallel matrix-matrix math (compute-bound); decode runs 1 token sequentially per step, reading weights + KV cache from GPU HBM every token (memory-bandwidth-bound).</li>
+          <li><strong>Hidden reasoning tokens:</strong> thinking tokens generated before final answers are billed at <strong>output token rates</strong> and inflate TTFT.</li>
+          <li><strong>Agent compounding trap:</strong> a 5-step agent re-sends growing history each turn (2K+4K+6K+8K+10K = 30K input tokens) unless prefix-cached and compacted.</li>
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · complete unit-economics estimator</span><span>1.2.5</span></div>
+      <div class="code-label"><span>Python · full unit-economics estimator</span><span>1.2.5</span></div>
       <pre><code>def estimate_cost_usd(
     uncached_in: int, cached_in: int, visible_out: int, reasoning_out: int,
     *, in_per_1m: float, out_per_1m: float, cache_discount: float = 0.90, batch_discount: float = 0.0,
@@ -73,97 +74,130 @@ print(f"Batch: ${estimate_cost_usd(500, 4000, 250, 800, in_per_1m=2.50, out_per_
 
       <h2 id="s3">3. Time-to-first-token (TTFT) vs. tokens/sec &amp; latency budgets</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.3</span> Decomposing end-to-end p95 latency</h3>
-        <p><strong>Formula:</strong> <code>Latency &approx; Network/Queue + Retrieval/Tools + TTFT + TPOT &times; (Output_Tokens - 1)</code>.</p>
-        <table>
-          <thead><tr><th>Metric</th><th>Driven by</th><th>How to optimize</th></tr></thead>
-          <tbody>
-            <tr><td><strong>TTFT</strong></td><td>Prefill compute (prompt length) + queue + reasoning pre-output</td><td>Shorten/pack prompts, hit prefix cache, lower <code>reasoning_effort</code>.</td></tr>
-            <tr><td><strong>TPOT / ITL</strong> (tokens/s)</td><td>Decode memory bandwidth + concurrent batch size</td><td>Smaller/quantized models, tighter output schemas, continuous batching.</td></tr>
-            <tr><td><strong>p95 / p99 tail</strong></td><td>Cache misses, retries, slow tool calls</td><td>Enforce per-stage timeouts; measure percentiles, never averages.</td></tr>
-          </tbody>
-        </table>
+        <h3><span class="sub-num">5.3</span> End-to-end latency formula &amp; p95 SLOs</h3>
+        <ul>
+          <li><strong>Formula:</strong> <code>Latency &approx; Network/Queue + Retrieval/Tools + TTFT + TPOT &times; (Output_Tokens - 1)</code>.</li>
+          <li><strong>TTFT (Prefill + Queue + Reasoning):</strong> cut via shorter prompts, prefix caching, parallel retrieval, and lowering <code>reasoning_effort</code> on simple routes.</li>
+          <li><strong>TPOT / ITL (Decode tokens/sec):</strong> cut via smaller/quantized models, tighter output schemas, and continuous batching.</li>
+          <li><strong>Percentiles over averages:</strong> averages hide tail pain—set SLOs on <strong>p95 / p99</strong> per stage (auth 20ms, hybrid search 120ms, rerank 150ms, TTFT 600ms, decode 1.5s).</li>
+        </ul>
       </div>
 
       <h2 id="s4">4. Reducing tokens via compaction, summarization &amp; precision</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.4</span> Token reduction levers</h3>
+        <h3><span class="sub-num">5.4</span> High-leverage token cuts</h3>
         <ul>
-          <li><strong>Precision retrieval:</strong> rerank top-25 &rarr; top-5 instead of dumping 20 raw chunks.</li>
-          <li><strong>Compaction &amp; observation masking:</strong> summarize older turns and replace bulky historical tool outputs with 1-line summaries.</li>
-          <li><strong>Concise output contracts:</strong> use tight enums/IDs instead of verbose prose fields; never ask for unnecessary explanations on automated routes.</li>
+          <li><strong>Precision retrieval:</strong> rerank top-25 &rarr; top-5 rather than stuffing 20 noisy chunks.</li>
+          <li><strong>History compaction &amp; observation masking:</strong> summarize old turns; replace bulky historical tool dumps with 1-line stubs.</li>
+          <li><strong>Tight output contracts:</strong> use compact enums/IDs and skip verbose prose explanations on automated routes.</li>
         </ul>
       </div>
 
       <h2 id="s5">5. Caching economics &amp; cache-hit billing</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.5</span> Prefix cache break-even math</h3>
-        <p>Provider prompt/prefix caches discount repeated prefix reads by <strong>50%–90%</strong> (Anthropic ephemeral writes carry a small 1.25&times; write premium and 0.1&times; read cost, breaking even after ~2 hits within the TTL; OpenAI automatic prefix caching discounts matched blocks by 50–75% with zero write surcharge). Keep static instructions at token 0 and inspect <code>cached_tokens</code> in usage logs.</p>
+        <h3><span class="sub-num">5.5</span> Prefix-cache discounts &amp; break-even</h3>
+        <ul>
+          <li><strong>Savings:</strong> provider prefix/prompt caching cuts repeated input reads by <strong>50%–90%</strong> and lowers TTFT.</li>
+          <li><strong>Write premium check:</strong> Anthropic ephemeral cache writes cost ~1.25&times; and reads 0.1&times; (breaking even after ~2 hits in TTL); OpenAI automatic prefix caching discounts matched blocks with zero write surcharge.</li>
+          <li><strong>Audit usage fields:</strong> track <code>cached_tokens / input_tokens</code> in logs to catch accidental prefix invalidations.</li>
+        </ul>
       </div>
 
       <h2 id="s6">6. Setting per-request &amp; per-user spend limits</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.6</span> Hard guardrails against runaway bills</h3>
+        <h3><span class="sub-num">5.6</span> Guardrails against runaway spend</h3>
         <ul>
-          <li><strong>Per-request caps:</strong> set task-specific <code>max_output_tokens</code>, agent <code>max_steps</code>, and total request deadlines.</li>
-          <li><strong>Per-tenant/user quotas:</strong> enforce daily/monthly token &amp; dollar budgets in a Redis token bucket (reserving worst-case tokens upfront, reconciling actual usage post-call), returning HTTP <code>429</code> or downgrading to a smaller model tier when soft caps trip.</li>
+          <li><strong>Per-request caps:</strong> task-specific <code>max_output_tokens</code> (e.g., 128 for classifiers, 512 for summaries), agent <code>max_steps</code>, and total request deadlines.</li>
+          <li><strong>Per-tenant quotas:</strong> reserve worst-case tokens in Redis token buckets upfront, reconcile actual <code>usage</code> post-call, and shed/downgrade to a mini tier on soft-cap breach.</li>
         </ul>
       </div>
 
       <h2 id="s7">7. Monitoring token usage drift &amp; cost anomalies</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.7</span> Telemetry alerts to wire on day one</h3>
+        <h3><span class="sub-num">5.7</span> Day-one billing &amp; SLO alerts</h3>
         <ul>
-          <li><strong>Cost-per-request &amp; cost-per-DAU spikes:</strong> catch prompt bloat, runaway agent loops, or abuse early.</li>
-          <li><strong>Cache-hit ratio drop:</strong> sudden drop in <code>cached_tokens / input_tokens</code> signals an accidental dynamic variable broke your static prefix.</li>
-          <li><strong>Reasoning-token ratio &amp; truncation rate:</strong> alert if <code>finish_reason == "length"</code> climbs after a prompt or schema change.</li>
+          <li><strong>Cost-per-DAU / cost-per-request spikes:</strong> detect prompt bloat, runaway agent loops, or tenant abuse fast.</li>
+          <li><strong>Cache-hit drop alert:</strong> sudden fall in <code>cached_tokens</code> indicates a dynamic byte slipped into the static prefix.</li>
+          <li><strong>Truncation &amp; reasoning ratio:</strong> alert if <code>finish_reason == "length"</code> or <code>reasoning_tokens</code> spikes after a deploy.</li>
         </ul>
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 3 models cached + reasoning + Batch API costs, prefill vs. decode p50/p95/p99 latency, and 1M-request unit economics.
+        <strong>Try it in Colab:</strong> Notebook 3 models cached + reasoning + Batch API unit economics, prefill/decode p95 latency, and 1M-request budgets.
       </div>
       <div class="btn-row">
         <a class="colab-btn" href="colabs/03_tokens_latency_cost_caching_fallback.ipynb" download>Download Notebook 3</a>
-        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
       </div>
 
       <h2>Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
-      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports. Primary compilation: <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">AI engineering interview questions by company</a>.</div>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
 
       <details class="qa">
         <summary>1. A Copilot chat feature has a p95 budget of 3s to first useful content. Where does time go, and how do you cut it?<span class="qmeta">Reported at Microsoft</span></summary>
-        <div class="answer"><p>Decompose into network + auth + retrieval + queue + prefill (TTFT). Parallelize retrieval with strict timeouts, keep static prefixes byte-identical for KV-cache hits, disable heavy reasoning on simple routes, and stream tokens immediately.</p></div>
+        <div class="answer"><ul>
+          <li>Decompose TTFT: network + auth + retrieval + inference queue + prefill + reasoning pre-output.</li>
+          <li>Parallelize retrieval with strict timeouts, keep prefixes byte-identical for KV-cache hits, set low/no reasoning on simple intents, and stream immediately.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>2. Estimate annual serving cost for an LLM summary feature at 100M WAU, and cut it 10x.<span class="qmeta">Reported at Microsoft</span></summary>
-        <div class="answer"><p><code>100M &times; calls/wk &times; 52 &times; token_cost</code>. Cut 10x via: on-demand triggering + content-hash caching, routing to a small/distilled model, prefix caching, shorter context + output caps, and 50%-off Batch API for pre-computed items.</p></div>
+        <div class="answer"><ul>
+          <li><strong>Baseline:</strong> <code>100M &times; calls/wk &times; 52 &times; (in &times; p_in + out &times; p_out)</code>.</li>
+          <li><strong>10x levers:</strong> trigger on-demand + content-hash cache, route to small/distilled model, enable prefix caching, trim context + cap output, and run pre-computed feeds via 50%-off Batch API.</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>3. What does one message cost us to serve, and which lever moves it most?<span class="qmeta">Reported at Character.AI</span></summary>
-        <div class="answer"><p>Multi-turn dialogue re-sends history every turn, so input tokens dominate. Prefix/KV-cache hit rate (paired with periodic compaction) moves cost and TTFT the most.</p></div>
+        <summary>3. Estimate what one message costs us to serve, and which lever moves it most.<span class="qmeta">Reported at Character.AI</span></summary>
+        <div class="answer"><ul>
+          <li>In multi-turn chat, re-sent history dwarfs output tokens; <strong>prefix/KV-cache hit rate</strong> (plus periodic compaction) moves cost and TTFT the most.</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>4. Walk through the latency budget of query understanding &rarr; retrieval &rarr; rerank &rarr; LLM answer.<span class="qmeta">Reported at Glean</span></summary>
-        <div class="answer"><p>Track p95 per hop; run query rewrite + embedding concurrently, cap retrieval at ~150ms, rerank top-20 only (or skip on high lexical confidence), prefix-cache RAG instructions, and shed reranking if retrieval runs hot.</p></div>
+        <summary>4. Walk through the latency budget: query understanding &rarr; retrieval &rarr; rerank &rarr; LLM answer.<span class="qmeta">Reported at Glean</span></summary>
+        <div class="answer"><ul>
+          <li>Measure p95 per hop; run rewrite + embedding concurrently, cap retrieval at ~150ms, rerank top-20 only, prefix-cache RAG instructions, and shed reranking if retrieval runs hot.</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>5. Build the inference-cost model for serving completions to millions of DAU and name your top 3 levers.<span class="qmeta">Reported at Cursor</span></summary>
-        <div class="answer"><p>Self-hosted cost = GPU-hours required to hit TTFT and TPOT SLOs at peak QPS. Top 3 levers: (1) prefix caching on unchanged file prefixes, (2) speculative decoding / small-model routing + tight output caps, and (3) continuous batching + PagedAttention + FP8/INT4 quantization.</p></div>
+        <summary>5. Build the inference-cost model for serving completions to millions of DAU and name top 3 levers.<span class="qmeta">Reported at Cursor</span></summary>
+        <div class="answer"><ul>
+          <li>Self-hosted cost = GPU-hours required to hit TTFT (compute-bound) and TPOT (memory-bandwidth-bound) SLOs at peak QPS.</li>
+          <li><strong>Top 3 levers:</strong> prefix caching on stable file prefixes, speculative decoding / small-model routing + output caps, and continuous batching + PagedAttention + FP8/INT4 quantization.</li>
+        </ul></div>
+      </details>
+
+      <h3>General interview questions</h3>
+      <details class="qa">
+        <summary>1. Why do output tokens typically cost 3–10&times; more than input tokens?</summary>
+        <div class="answer"><ul>
+          <li>Prefill runs parallel GEMMs (high GPU compute saturation); decode runs sequentially 1 token at a time, streaming full model weights + KV cache from HBM per token.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>2. Why can a short 50-token JSON answer from a reasoning model still be slow and costly?</summary>
+        <div class="answer"><ul>
+          <li>Internal reasoning tokens run before visible output (raising TTFT) and bill as output tokens—tune <code>reasoning_effort</code> per task and log <code>reasoning_tokens</code> separately.</li>
+        </ul></div>
+      </details>
+      <details class="qa">
+        <summary>3. Why use p95/p99 instead of mean latency for user-facing SLOs?</summary>
+        <div class="answer"><ul>
+          <li>Means mask tail stalls from cache misses, retries, and slow tools; p95/p99 reveals what the slowest 5%/1% of users actually wait through.</li>
+        </ul></div>
       </details>
 
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
           <li><strong>Prefill = compute-bound (TTFT)</strong>; <strong>Decode = memory-bandwidth-bound (TPOT)</strong>.</li>
-          <li><strong>Reasoning tokens</strong> count toward output billing and TTFT delay.</li>
-          <li><strong>Prefix caches</strong> cut input costs 50–90%; monitor hit ratio for drift.</li>
-          <li><strong>Quotas &amp; alerts:</strong> cap <code>max_output_tokens</code>, meter tenant token buckets, alert on cache drops.</li>
+          <li><strong>Full bill:</strong> uncached input + discounted cached prefix + (visible + reasoning) output.</li>
+          <li><strong>Agent loops:</strong> compact/mask history + cache prefix to prevent quadratic input bloat.</li>
+          <li><strong>Guardrails:</strong> per-task output caps, Redis tenant token buckets, cache-drop alerts.</li>
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> assuming 4 chars/token for JSON/non-English text, forgetting reasoning tokens in budgets, measuring mean latency instead of p95/p99, and missing silent prefix-cache drops.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> assuming 4 chars/token for JSON/non-English text, ignoring reasoning tokens in budgets, measuring mean latency instead of p95/p99, and missing silent prefix-cache drops.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>

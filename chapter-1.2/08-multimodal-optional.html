@@ -10,7 +10,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.8</span></nav>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.8</span></nav>
     <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
   </header>
   <div class="overlay" id="overlay"></div>
@@ -18,19 +18,17 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Multimodal features <span class="small">(optional)</span></h1>
-      <p class="lede">Multimodal APIs process and generate images, PDFs, and audio alongside text. They unlock visual and voice workflows, but introduce pixel tiling token multipliers, dual-token PDF costs, visual prompt injection, and stricter latency/privacy tradeoffs.</p>
+      <p class="lede">Multimodal APIs process and generate images, PDFs, and audio. Use them when visual layout or voice interaction truly matters—while controlling tiling token multipliers, PDF rasterization traps, and visual injection.</p>
       <div class="meta-row">
         <span class="badge score-2">Importance 2/5 · optional</span>
-        <span class="badge">6 syllabus subtopics</span>
-        <span class="badge">Notebook 5 (optional)</span>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Use Vision-Language Models only when spatial layout, charts, or UI visuals matter—otherwise local PDF text/OCR + text LLM saves 3–5&times; tokens. Control image resolution/tiling, compare chained STT&rarr;LLM&rarr;TTS against native Realtime audio, and guard uploads for MIME, PII, and visual prompt injection.”
+        <strong>Interview one-liner:</strong> “Use Vision-Language Models only when charts, layout, or UI screenshots matter—otherwise local Markdown/OCR + text LLM saves 3–5&times; tokens. Control tile resolution, weigh chained STT&rarr;LLM&rarr;TTS against Realtime audio, and sanitize uploads.”
       </div>
 
       <div class="syllabus-map">
-        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <p class="syllabus-map-title">Syllabus coverage</p>
         <div class="syllabus-pills">
           <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Vision encoding &amp; tokens</a>
           <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Structured doc extraction</a>
@@ -43,100 +41,108 @@
 
       <h2 id="s1">1. Vision input: image encoding, token cost &amp; model support</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">8.1</span> How pixels become billed tokens</h3>
-        <p>Images are sent via HTTPS URL or base64 data URI inside content blocks, and billed via geometric tiling/patching:</p>
-        <table>
-          <thead><tr><th>Provider Mode</th><th>Tiling / Patch Formula</th><th>Example (1920&times;1080)</th></tr></thead>
-          <tbody>
-            <tr><td><strong>OpenAI <code>detail="low"</code></strong></td><td>Skips tiling; fixed low-res representation.</td><td><strong>85 tokens</strong> (great for routing/triage)</td></tr>
-            <tr><td><strong>OpenAI <code>detail="high"</code></strong></td><td>Fits 2048&times;2048, scales shortest side to 768px, splits into <strong>512&times;512 tiles</strong> (<code>85 + 170 &times; tiles</code>).</td><td>6 tiles &rarr; <strong>1,105 tokens</strong></td></tr>
-            <tr><td><strong>Anthropic Claude</strong></td><td>Divides into <strong>28&times;28px patches</strong> (<code>ceil(w/28) &times; ceil(h/28)</code>, roughly <code>w&times;h / 750</code>).</td><td>~<strong>2,691 tokens</strong></td></tr>
-          </tbody>
-        </table>
+        <h3><span class="sub-num">8.1</span> Tiling &amp; patch token formulas</h3>
+        <ul>
+          <li><strong>Transport:</strong> pass images via HTTPS URL or base64 data URI inside multimodal content blocks.</li>
+          <li><strong>OpenAI <code>detail="low"</code>:</strong> flat <strong>85 tokens</strong> (ideal for fast routing/classification).</li>
+          <li><strong>OpenAI <code>detail="high"</code>:</strong> fits 2048&times;2048, scales shortest side to 768px, splits into <strong>512&times;512px tiles</strong> (<code>85 + 170 &times; tiles</code>; 1080p = 6 tiles = <strong>1,105 tokens</strong>).</li>
+          <li><strong>Anthropic Claude:</strong> splits into <strong>28&times;28px patches</strong> (<code>ceil(w/28) &times; ceil(h/28)</code>, ~<code>w&times;h / 750</code>; 1080p &approx; <strong>2,691 tokens</strong>).</li>
+        </ul>
       </div>
 
       <h2 id="s2">2. Structured data extraction from images &amp; documents</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">8.2</span> Combining vision input with strict schemas</h3>
-        <p>Pair multimodal inputs with strict JSON Schema outputs (Pydantic) for invoices, receipts, and UI defect triage. Include a nullable or <code>unreadable_image: bool</code> field so the model abstains on blurry, cropped, or glare-heavy uploads instead of guessing numbers.</p>
+        <h3><span class="sub-num">8.2</span> Vision + strict Pydantic schemas</h3>
+        <ul>
+          <li><strong>Abstention flag:</strong> include <code>unreadable_image: bool</code> and nullable fields so blurry, rotated, or glare-heavy uploads abstain safely instead of hallucinating IDs.</li>
+          <li><strong>Pre-flight upload checks:</strong> enforce MIME allowlists (PNG/JPEG/WebP), file-size caps (&lt;5MB), min dimensions, and EXIF metadata stripping.</li>
+          <li><strong>Visual prompt injection:</strong> white-on-white hidden text in images can trick tool selection—keep RBAC and approvals in backend code.</li>
+        </ul>
       </div>
 
-      <div class="code-label"><span>Python · vision extraction with detail control &amp; schema check</span><span>1.2.8</span></div>
+      <div class="code-label"><span>Python · vision extraction with detail control</span><span>1.2.8</span></div>
       <pre><code>messages = [{
     "role": "user",
     "content": [
         {"type": "text", "text": "Extract invoice_id and total_usd. Set unreadable=true if blurry."},
         {"type": "image_url", "image_url": {"url": image_url, "detail": "high"}},
     ],
-}]
-# Always run pre-flight MIME allowlist (png/jpeg/webp), size limit (&lt;5MB), and EXIF stripping first!</code></pre>
+}]</code></pre>
 
       <h2 id="s3">3. Audio transcription &amp; speech-to-text integration</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">8.3</span> Transcription models &amp; voice agent architectures</h3>
+        <h3><span class="sub-num">8.3</span> STT models &amp; voice architectures</h3>
         <ul>
-          <li><strong>Dedicated STT (Speech-to-Text):</strong> models like OpenAI's <code>gpt-4o-transcribe</code> / <code>gpt-4o-mini-transcribe</code> (and newer file/live transcription endpoints replacing legacy <code>whisper-1</code>) lower Word Error Rate (WER) across noisy backgrounds and accents.</li>
-          <li><strong>Chained (<code>STT &rarr; Text LLM &rarr; TTS</code>) vs. Native Realtime Audio:</strong> chained pipelines are cheaper, easier to guardrail, and produce clean text logs for evals; native speech-to-speech WebSocket/WebRTC Realtime APIs deliver ultra-low latency and natural barge-in interruptions.</li>
+          <li><strong>Modern STT:</strong> OpenAI <code>gpt-4o-transcribe</code> / <code>gpt-4o-mini-transcribe</code> (and newer file/live transcription endpoints replacing legacy <code>whisper-1</code>) cut Word Error Rate (WER) across noisy accents.</li>
+          <li><strong>Chained (<code>STT &rarr; Text LLM &rarr; TTS</code>):</strong> cheaper, easier to log/eval in text, and simple to run text guardrails before speaking.</li>
+          <li><strong>Native Realtime API (WebSocket/WebRTC):</strong> ultra-low turn latency and natural barge-in interruptions for voice assistants, at higher cost and harder observability.</li>
         </ul>
       </div>
 
       <h2 id="s4">4. Multimodal output: image &amp; audio generation APIs</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">8.4</span> Steerable TTS &amp; native image synthesis</h3>
+        <h3><span class="sub-num">8.4</span> Steerable TTS &amp; image synthesis</h3>
         <ul>
-          <li><strong>Text-to-Speech (TTS):</strong> modern steerable TTS models (e.g., <code>gpt-4o-mini-tts</code>) accept natural-language style instructions (<em>“speak like a calm support agent”</em>) in addition to voice selection and streaming audio output.</li>
-          <li><strong>Image Generation &amp; Editing APIs:</strong> native image generation models (<code>v1/images/generations</code> / multimodal chat tools) create and edit visual assets—apply strict prompt safety filters, output moderation, watermarking/provenance metadata, and per-user rate/cost caps because image generation latency (seconds) and per-asset cost are orders of magnitude higher than text.</li>
+          <li><strong>Steerable TTS:</strong> models like <code>gpt-4o-mini-tts</code> accept natural-language speaking style instructions (e.g., <em>“calm support agent”</em>) plus streaming audio output.</li>
+          <li><strong>Image generation &amp; editing:</strong> native generation endpoints (<code>v1/images/generations</code>) take seconds and cost orders of magnitude more per asset than text—enforce per-user quotas, prompt safety moderation, and provenance metadata.</li>
         </ul>
       </div>
 
       <h2 id="s5">5. Cost &amp; latency of multimodal tokens</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">8.5</span> Avoiding the Native PDF Dual-Token Trap</h3>
-        <p>Sending raw multi-page PDFs directly to multimodal APIs triggers server-side page-to-image rasterization <em>plus</em> text extraction—easily consuming <strong>1,500–3,000+ tokens per page</strong> (a 25-page PDF &approx; 55K+ tokens) and inflating upload/prefill TTFT. Crop screenshots to relevant regions, use <code>detail="low"</code> for triage, and leverage prefix caching on repeated reference docs.</p>
+        <ul>
+          <li><strong>Dual-token load:</strong> native PDF endpoints rasterize pages into images <em>plus</em> extract text—consuming <strong>1,500–3,000+ tokens per page</strong> (25 pages &approx; 55K+ tokens!).</li>
+          <li><strong>Cost levers:</strong> crop screenshots to relevant regions, use <code>detail="low"</code> for triage, and pair static visual docs with prefix caching.</li>
+        </ul>
       </div>
 
       <h2 id="s6">6. OCR plus LLM pipelines for scanned documents</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">8.6</span> When OCR + text LLM wins (and visual retrieval)</h3>
+        <h3><span class="sub-num">8.6</span> Choosing OCR vs. VLM vs. ColPali</h3>
         <ul>
-          <li><strong>Clean text PDFs / standard forms:</strong> run local extraction (PyMuPDF / pdfplumber) or dedicated OCR (AWS Textract / Google Document AI) to produce ~300–800 Markdown tokens/page—3–5&times; cheaper and easier to cache than VLM images.</li>
-          <li><strong>Charts, diagrams &amp; slide decks:</strong> use a VLM—or for large visual corpora, use <strong>ColPali</strong>-style visual page retrieval to fetch only the top 2–3 relevant page images before calling the VLM.</li>
-          <li><strong>Visual prompt injection:</strong> defend against white-on-white hidden instructions inside uploaded images by keeping tool RBAC and approvals in backend code.</li>
+          <li><strong>Clean digital/text PDFs:</strong> local PyMuPDF/pdfplumber or OCR (Textract / Document AI) yields ~300–800 Markdown tokens/page—3–5&times; cheaper and easier to cache.</li>
+          <li><strong>Charts, diagrams &amp; complex tables:</strong> use a VLM—or for large visual slide/schematic corpora, use <strong>ColPali</strong>-style visual page retrieval to send only top 2–3 page images to the VLM.</li>
         </ul>
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 5 calculates OpenAI tile vs. Anthropic patch tokens, compares 25-page PDF Markdown vs. native VLM cost, and validates image MIME/size uploads.
+        <strong>Try it in Colab:</strong> Notebook 5 calculates OpenAI tile vs. Anthropic patch tokens, compares PDF Markdown vs. VLM cost, and runs upload MIME/size validation.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/05_multimodal_and_frameworks_optional.ipynb" download>Download Notebook 5 (Optional)</a>
-        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
+        <a class="colab-btn" href="colabs/05_multimodal_and_frameworks_optional.ipynb" download>Download Notebook 5</a>
       </div>
 
       <h2>Interview questions</h2>
       <details class="qa">
         <summary>1. When would you use a Vision-Language Model instead of OCR + text LLM?</summary>
-        <div class="answer"><p>Use a VLM when layout, charts, multi-column tables, UI bugs, or handwriting carry critical meaning. Use local Markdown/OCR + text LLM on clean text documents to save 3–5&times; tokens and reduce TTFT.</p></div>
+        <div class="answer"><ul>
+          <li>Use a VLM when layout, charts, diagrams, nested tables, or UI visuals carry meaning; use local Markdown/OCR + text LLM on clean text PDFs to save 3–5&times; tokens.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>2. Compare chained STT &rarr; LLM &rarr; TTS vs. a native Realtime speech-to-speech API.</summary>
-        <div class="answer"><p>Chained pipelines are cheaper, simpler to moderate/guardrail, and easy to evaluate on text logs. Native Realtime APIs minimize end-to-end turn latency and handle natural interruptions/tone, at higher cost and harder observability.</p></div>
+        <div class="answer"><ul>
+          <li>Chained is cheaper, easy to guardrail/audit in text; Realtime delivers sub-second voice turn latency and natural barge-in at higher cost.</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>3. What extra security and reliability risks do multimodal inputs introduce?</summary>
-        <div class="answer"><p>Visual prompt injection hidden in pixels, PII/EXIF leakage, large payload DoS, and blurry/rotated scan failures. Mitigate via MIME/dimension allowlists, EXIF stripping, explicit <code>unreadable</code> schema flags, and backend RBAC.</p></div>
+        <summary>3. What extra security and reliability risks do multimodal inputs add?</summary>
+        <div class="answer"><ul>
+          <li>Visual prompt injection inside images, EXIF/PII leakage, large payload DoS, and blurry scans—mitigate with MIME/size checks, EXIF stripping, <code>unreadable</code> schema flags, and backend RBAC.</li>
+        </ul></div>
       </details>
 
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
-          <li><strong>Vision tokens:</strong> OpenAI <code>detail="low"</code> = 85 tok, <code>high</code> = 85 + 170/tile; Anthropic = 28&times;28 patches.</li>
+          <li><strong>Vision tokens:</strong> OpenAI <code>low</code> = 85 tok, <code>high</code> = 85 + 170/tile; Anthropic = 28&times;28 patches.</li>
           <li><strong>PDF rule:</strong> local Markdown/OCR for text PDFs; VLM / ColPali only when visuals matter.</li>
-          <li><strong>Audio/Image output:</strong> steerable TTS &amp; image generation need tight latency/cost caps and moderation.</li>
+          <li><strong>Audio/Image output:</strong> steerable TTS &amp; image gen require strict quotas and moderation.</li>
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> sending 50-page clean text PDFs as raw VLM images, skipping MIME/size/EXIF checks on user uploads, and forgetting visual prompt injection when images drive tool calls.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> passing 50-page clean text PDFs as raw VLM images, skipping MIME/EXIF validation on uploads, and ignoring visual prompt injection.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>

@@ -8,6 +8,7 @@ Repository: `https://github.com/sivaskm/ai-engineering-roadmap`
 
 - `roadmap-app/` — Interactive Dashboard, Chapter checklists, Topic Importance, Tracker, and Course Catalog.
 - `chapter-1.2/` — Byte-sized tutorials (1.2.1–1.2.9), interactive Notebook Viewer, and 5 Colab notebooks in `chapter-1.2/colabs/`.
+- `docs/` — Source roadmap markdown (`ai-engineering-roadmap.md`) and 2026 AI job market report (`ai-job-market-report-2026.html`).
 
 ## Run locally
 

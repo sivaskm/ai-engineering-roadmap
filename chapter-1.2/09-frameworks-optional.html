@@ -10,7 +10,7 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.9</span></nav>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.9</span></nav>
     <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
   </header>
   <div class="overlay" id="overlay"></div>
@@ -18,19 +18,17 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Framework shortcuts <span class="small">(optional)</span></h1>
-      <p class="lede">Frameworks and libraries—LangChain/LangGraph, LlamaIndex, Instructor, Outlines, and LiteLLM—accelerate specific slices of AI engineering. Senior engineers know exactly what each tool abstracts, where abstractions leak, and when 100 lines of plain SDK code is superior.</p>
+      <p class="lede">Libraries like LangChain/LangGraph, LlamaIndex, Instructor, Outlines, and LiteLLM accelerate specific slices of AI engineering. Know what each abstracts, where it leaks, and when plain SDK code wins.</p>
       <div class="meta-row">
         <span class="badge score-2">Importance 2/5 · optional</span>
-        <span class="badge">6 syllabus subtopics</span>
-        <span class="badge">Notebook 5 (optional)</span>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Default to plain provider SDKs + Pydantic behind a thin internal protocol so prefix caching, timeouts, and retries stay transparent. Adopt focused libraries like LiteLLM for multi-provider routing, Outlines for self-hosted grammar decoding, or LangGraph only when durable checkpointed state justifies the coupling.”
+        <strong>Interview one-liner:</strong> “Default to plain provider SDKs + Pydantic behind a thin internal protocol so prefix caching, timeouts, and retries stay transparent. Adopt LiteLLM for unified routing, Outlines for self-hosted grammar decoding, or LangGraph only when durable checkpointed state justifies the coupling.”
       </div>
 
       <div class="syllabus-map">
-        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <p class="syllabus-map-title">Syllabus coverage</p>
         <div class="syllabus-pills">
           <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>LangChain &amp; LangGraph</a>
           <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>LlamaIndex ingestion &amp; query</a>
@@ -43,40 +41,50 @@
 
       <h2 id="s1">1. LangChain abstractions: chains, agents &amp; retrievers</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.1</span> LCEL chains, <code>.with_structured_output()</code> &amp; LangGraph</h3>
-        <p>LangChain provides runnable chains (LCEL), retriever interfaces, and <code>.with_structured_output()</code> wrappers, while <strong>LangGraph</strong> handles stateful cyclic agent graphs with durable checkpointing and human-in-the-loop pause/resume. Watch out for abstraction leakage: switching underlying models can silently shift <code>.with_structured_output()</code> from native tool/strict mode to fragile prompt parsing.</p>
+        <h3><span class="sub-num">9.1</span> LCEL, <code>.with_structured_output()</code> &amp; LangGraph</h3>
+        <ul>
+          <li><strong>LangChain:</strong> runnable LCEL chains, retriever interfaces, and <code>.with_structured_output()</code> wrappers.</li>
+          <li><strong>LangGraph:</strong> cyclic stateful agent graphs with durable checkpointing and multi-hour human-in-the-loop pause/resume.</li>
+          <li><strong>Leakage pitfall:</strong> switching models under <code>.with_structured_output()</code> can silently downgrade from native tool/strict mode to fragile prompt parsing.</li>
+        </ul>
       </div>
 
       <h2 id="s2">2. LlamaIndex: indexes, query engines &amp; node parsers</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">9.2</span> Document-centric RAG abstractions</h3>
-        <p>LlamaIndex specializes in data connectors, hierarchical node parsers (chunking with metadata/parent-child links), vector indexes, and query/router engines. Beware multi-schema routing confusion and default retrieval prompts that can silently bloat tokens—always inspect and evaluate retrieved nodes directly.</p>
+        <ul>
+          <li><strong>Strengths:</strong> rich enterprise file connectors, hierarchical node parsers (parent-child chunking + metadata), vector indexes, and router query engines.</li>
+          <li><strong>Pitfalls:</strong> multi-schema routing prompts can misroute on weak models, and default synthesis prompts can bloat tokens—always inspect and eval retrieved nodes directly.</li>
+        </ul>
       </div>
 
       <h2 id="s3">3. Instructor &amp; Outlines for structured outputs</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.3</span> Validation-retry vs. inference-level grammar masking</h3>
+        <h3><span class="sub-num">9.3</span> Validation-retry vs. logit grammar masking</h3>
         <ul>
-          <li><strong>Instructor:</strong> wraps provider SDKs with Pydantic, automatically running a <em>generate &rarr; validate &rarr; retry with ValidationError</em> loop. Watch out for blind retries multiplying latency/cost if schema descriptions are vague or strict type coercion loops on strings like <code>"19.99"</code>.</li>
-          <li><strong>Outlines:</strong> compiles JSON Schemas/regex into finite-state machines inside self-hosted engines (vLLM/SGLang) for token-level constrained decoding. Never generate dynamic per-request schemas or you defeat the grammar cache and bottleneck CPU!</li>
+          <li><strong>Instructor:</strong> wraps hosted APIs with Pydantic, running automatic <em>generate &rarr; validate &rarr; retry with ValidationError</em> loops (watch blind <code>max_retries</code> multiplying latency/cost and strict coercion loops on string numbers like <code>"19.99"</code>).</li>
+          <li><strong>Outlines:</strong> compiles JSON Schemas/regex into FSM token masks inside self-hosted vLLM/SGLang engines (never construct dynamic per-request schemas or you bypass grammar caching and spike CPU).</li>
         </ul>
       </div>
 
       <h2 id="s4">4. LiteLLM for unified multi-provider routing</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.4</span> Gateway &amp; fallback normalization</h3>
-        <p>LiteLLM (Python SDK or proxy server) exposes one OpenAI-compatible interface across 100+ hosted and local providers with built-in fallback routing, virtual keys, and spend caps. Watch out for provider-specific features (Anthropic <code>cache_control</code>, OpenAI Responses typed items) lagging behind or proxy timeout clashes on long structured calls.</p>
+        <h3><span class="sub-num">9.4</span> Gateway normalization &amp; caveats</h3>
+        <ul>
+          <li><strong>Strengths:</strong> OpenAI-shaped interface across 100+ hosted/local providers, fallback cascades, virtual keys, and spend caps.</li>
+          <li><strong>Caveats:</strong> provider-specific features (Anthropic <code>cache_control</code>, OpenAI Responses typed items) can lag behind, and tight proxy timeouts break long structured generations.</li>
+        </ul>
       </div>
 
       <h2 id="s5">5. When to use a framework vs. plain SDK calls</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">9.5</span> Decision table + thin adapter boundary</h3>
         <table>
-          <thead><tr><th>Choose Plain SDK + Pydantic</th><th>Choose a Focused Library / Framework</th></tr></thead>
+          <thead><tr><th>Use Plain SDK + Pydantic</th><th>Use a Focused Library / Framework</th></tr></thead>
           <tbody>
             <tr><td>Single calls, extraction, or bounded 3–5 step tool loops</td><td>Multi-hour durable HITL pause/resume graphs (LangGraph)</td></tr>
-            <tr><td>Strict byte-identical KV-prefix caching control</td><td>Org-wide multi-provider gateway &amp; virtual keys (LiteLLM)</td></tr>
-            <tr><td>Tight p95 latency, custom timeouts &amp; transparent debugging</td><td>Complex enterprise file connectors &amp; node parsing (LlamaIndex)</td></tr>
+            <tr><td>Byte-exact KV-prefix caching control</td><td>Multi-provider virtual-key governance &amp; routing (LiteLLM)</td></tr>
+            <tr><td>Strict p95 latency, custom timeouts &amp; transparent logs</td><td>Complex enterprise file ingestion &amp; node parsing (LlamaIndex)</td></tr>
           </tbody>
         </table>
       </div>
@@ -89,7 +97,7 @@ class LLMGateway(Protocol):
     def extract(self, prompt: str, schema: type[BaseModel]) -> BaseModel: ...
 
 class InvoiceService:
-    """Business logic depends ONLY on our Protocol; swap Plain SDK, LiteLLM, or Instructor safely."""
+    """Domain code depends ONLY on Protocol; swap Plain SDK, LiteLLM, or Instructor safely."""
     def __init__(self, gateway: LLMGateway):
         self.gateway = gateway
 
@@ -98,47 +106,53 @@ class InvoiceService:
 
       <h2 id="s6">6. Framework pitfalls: hidden prompts, token bloat &amp; version churn</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.6</span> Four rules to avoid getting burned</h3>
+        <h3><span class="sub-num">9.6</span> Four survival rules</h3>
         <ul>
-          <li><strong>Log the raw wire payload:</strong> catch hidden framework system prompts that break KV-cache hits or bloat tokens.</li>
-          <li><strong>Pin exact dependency versions:</strong> agent frameworks evolve rapidly with breaking upgrades.</li>
-          <li><strong>Own security in your code:</strong> frameworks do not enforce your tenant RBAC, idempotency, or PII redaction.</li>
-          <li><strong>Keep eval datasets framework-free:</strong> benchmark contracts independently so you can swap tools anytime.</li>
+          <li><strong>Inspect wire payloads:</strong> log exact rendered messages to catch hidden default prompts breaking prefix cache or adding tokens.</li>
+          <li><strong>Pin versions:</strong> agent frameworks churn rapidly—never float major versions in prod.</li>
+          <li><strong>Own security in backend code:</strong> frameworks do not enforce your tenant RBAC, idempotency, or PII redaction.</li>
+          <li><strong>Keep evals framework-free:</strong> benchmark contracts independently so swapping libraries never invalidates history.</li>
         </ul>
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 5 implements an invoice extraction service behind a clean <code>LLMGateway</code> protocol and swaps a Plain SDK adapter with a multi-provider fallback router.
+        <strong>Try it in Colab:</strong> Notebook 5 wraps an invoice extraction service behind an <code>LLMGateway</code> protocol and swaps adapters cleanly.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/05_multimodal_and_frameworks_optional.ipynb" download>Download Notebook 5 (Optional)</a>
-        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
+        <a class="colab-btn" href="colabs/05_multimodal_and_frameworks_optional.ipynb" download>Download Notebook 5</a>
       </div>
 
       <h2>Interview questions</h2>
       <details class="qa">
         <summary>1. Would you use LangChain/LangGraph or call the provider SDK directly?</summary>
-        <div class="answer"><p>Default to plain SDK + Pydantic for transparent tokens, prefix caching, and debugging. Adopt LangGraph only when durable checkpointing, multi-turn HITL pause/resume, or complex branching state machines justify the abstraction—and wrap it behind an internal interface.</p></div>
+        <div class="answer"><ul>
+          <li>Plain SDK + Pydantic for transparent tokens, prefix caching, and debugging; LangGraph only when durable checkpointing, HITL pause/resume, or complex graphs are genuinely needed.</li>
+        </ul></div>
       </details>
       <details class="qa">
         <summary>2. Compare Instructor vs. Outlines for structured outputs.</summary>
-        <div class="answer"><p>Instructor wraps hosted APIs with Pydantic validation and automatic error-feedback retries (great for multi-provider hosted apps, though retries add cost/latency). Outlines compiles schemas into FSM token masks at the self-hosted inference layer (vLLM/SGLang) for zero-retry syntactic guarantees, provided schemas are cached and static.</p></div>
+        <div class="answer"><ul>
+          <li><strong>Instructor:</strong> Pydantic validation + error-feedback retries for hosted APIs (adds retry latency/cost on failures).</li>
+          <li><strong>Outlines:</strong> inference-level FSM logit masking on self-hosted engines (zero-retry syntax guarantee if schemas are static/cached).</li>
+        </ul></div>
       </details>
       <details class="qa">
-        <summary>3. How do you prevent framework lock-in and hidden token bloat?</summary>
-        <div class="answer"><p>Isolate frameworks behind a thin domain <code>Protocol</code>, log exact rendered wire payloads, pin versions, and keep golden evals completely independent of framework types.</p></div>
+        <summary>3. How do you prevent vendor and framework lock-in?</summary>
+        <div class="answer"><ul>
+          <li>Wrap SDKs/frameworks behind a thin <code>LLMGateway</code> protocol, log raw wire calls, pin versions, and keep eval datasets framework-agnostic.</li>
+        </ul></div>
       </details>
 
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
           <li><strong>Plain SDK:</strong> best for transparency, prefix caching, and simple tool loops.</li>
-          <li><strong>Focused tools:</strong> LiteLLM (routing), Instructor (Pydantic retries), Outlines (self-hosted CFG), LlamaIndex (connectors), LangGraph (durable state).</li>
-          <li><strong>Boundary rule:</strong> never leak framework objects into domain code or evals.</li>
+          <li><strong>Focused tools:</strong> LiteLLM (routing), Instructor (Pydantic retries), Outlines (self-hosted CFG), LlamaIndex (connectors), LangGraph (durable graphs).</li>
+          <li><strong>Rule:</strong> never leak framework objects into domain code or evals.</li>
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> dynamic per-request schemas in Outlines (destroys grammar cache), blind high <code>max_retries</code> in Instructor multiplying API bills, and upgrading agent frameworks without golden evals.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> dynamic per-request schemas in Outlines (breaks grammar cache), blind high <code>max_retries</code> in Instructor multiplying API bills, and upgrading frameworks without golden evals.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>
