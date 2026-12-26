@@ -36,7 +36,21 @@
           <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Image &amp; audio generation</a>
           <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Multimodal cost &amp; latency</a>
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>OCR + LLM pipelines</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Use multimodal only when layout, visuals, or audio truly carry meaning.</li>
+          <li>Image tokens depend on resolution/detail; use low detail for triage.</li>
+          <li>OCR + text LLM is often cheaper for clean text PDFs.</li>
+          <li>Use schemas with an abstain/unreadable flag for extraction.</li>
+          <li>Validate MIME, size, and EXIF; strip metadata; treat uploads as untrusted.</li>
+          <li>Audio: chained STT → LLM → TTS vs realtime speech-to-speech tradeoff.</li>
+          <li>Image/audio generation needs quotas, moderation, and provenance.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. Vision input: image encoding, token cost &amp; model support</h2>
@@ -60,7 +74,15 @@
         </ul>
       </div>
 
-      <p class="micro-snippet">Extraction rule — send the image with the task, request the schema, and allow an explicit unreadable/abstain result.</p>
+      <div class="code-label"><span>Python · image input + schema with unreadable abstention</span><span>1.2.8</span></div>
+      <pre><code>resp = client.responses.parse(
+    model="gpt-4.1-mini",
+    input=[{"role": "user", "content": [
+        {"type": "input_text", "text": "Extract invoice ID and total, or mark unreadable."},
+        {"type": "input_image", "image_url": signed_png_url, "detail": "high"},
+    ]}],
+    text_format=ReceiptExtract,  # includes unreadable_image: bool
+)</code></pre>
 
       <h2 id="s3">3. Audio transcription &amp; speech-to-text integration</h2>
       <div class="subtopic-card">
@@ -86,6 +108,7 @@
         <h3><span class="sub-num">8.5</span> Avoiding the Native PDF Dual-Token Trap</h3>
         <ul>
           <li><strong>Dual-token load:</strong> native PDF endpoints rasterize pages into images <em>plus</em> extract text—consuming <strong>1,500–3,000+ tokens per page</strong> (25 pages &approx; 55K+ tokens!).</li>
+          <li><strong>Video frame explosion:</strong> frame sampling scales as <code>seconds &times; FPS &times; frame_tokens</code> (60s @ 2 FPS high-detail &approx; 132,600 tokens vs. 1 FPS low-detail = 5,100 tokens)—always sample the lowest usable FPS.</li>
           <li><strong>Cost levers:</strong> crop screenshots to relevant regions, use <code>detail="low"</code> for triage, and pair static visual docs with prefix caching.</li>
         </ul>
       </div>
@@ -100,13 +123,13 @@
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 5 calculates OpenAI tile vs. Anthropic patch tokens, compares PDF Markdown vs. VLM cost, and runs upload MIME/size validation.
+        <strong>Try it in Colab:</strong> Notebook 5 calculates OpenAI tile vs. Anthropic patch tokens, compares PDF Markdown vs. VLM &amp; video FPS budgets, and runs upload MIME/size validation.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/05_multimodal_and_frameworks_optional.ipynb" download>Download Notebook 5</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/05_multimodal_and_frameworks_optional.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 5</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <details class="qa">
         <summary>1. When would you use a Vision-Language Model instead of OCR + text LLM?</summary>
         <div class="answer"><ul>

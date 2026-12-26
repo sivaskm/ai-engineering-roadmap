@@ -37,7 +37,21 @@
           <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Caching economics</a>
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Per-request &amp; user limits</a>
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Usage drift &amp; anomalies</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Tokens are not words; exact counts depend on the tokenizer.</li>
+          <li>Context window = input + output; max_output_tokens caps generation.</li>
+          <li>Cost = uncached input + discounted cached input + output + reasoning tokens.</li>
+          <li>TTFT vs TPOT; optimize p95/p99, not mean latency.</li>
+          <li>Reduce context and output before switching to a more expensive model.</li>
+          <li>Set per-request and per-tenant budgets; monitor cost and cache-hit rate.</li>
+          <li>Agent loops compound input tokens across steps.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. Token counting, tokenizers &amp; BPE/byte-level encoding</h2>
@@ -45,6 +59,7 @@
         <h3><span class="sub-num">5.1</span> Why character heuristics break</h3>
         <ul>
           <li><strong>BPE / byte-level BPE:</strong> models split text into subword/byte tokens (e.g., <code>tiktoken</code> <code>cl100k_base</code> / <code>o200k_base</code>).</li>
+          <li><strong>Pre-call counting:</strong> count OpenAI tokens locally with <code>tiktoken</code>; for Anthropic or Gemini, call their provider <code>count_tokens</code> API endpoints.</li>
           <li><strong>Heuristic limit:</strong> ~4 chars/token holds roughly for English prose, but JSON whitespace, UUIDs, code symbols, and non-Latin scripts (Hindi, CJK) inflate token counts 1.5–4&times;.</li>
           <li><strong>Window vs. output cap:</strong> context window = total input + output capacity; <code>max_output_tokens</code> caps generation only (you must still budget input so both fit).</li>
         </ul>
@@ -60,7 +75,21 @@
         </ul>
       </div>
 
-      <p class="micro-snippet">Cost mental model — uncached input + discounted cached input + visible output + reasoning output, priced per 1M tokens.</p>
+      <div class="code-label"><span>Python · full request &amp; 1M-call cost model</span><span>1.2.5</span></div>
+      <pre><code>def monthly_cost(reqs, uncached_in, cached_in, out_tok, reason_tok=0, *, in_p, out_p):
+    in_bill = (uncached_in + 0.10 * cached_in) * in_p
+    out_bill = (out_tok + reason_tok) * out_p
+    return reqs * (in_bill + out_bill) / 1_000_000
+
+# Worked sizing (1M req/mo @ $2.50 in / $10 out): 900 uncached + 3,600 cached + 250 out = $5,650/mo</code></pre>
+      <table>
+        <thead><tr><th>1M req/mo scenario (illustrative $0.15/$0.60 mini vs. $2.50/$10 frontier)</th><th>Mini tier</th><th>Frontier tier</th></tr></thead>
+        <tbody>
+          <tr><td>4,500 uncached in + 250 out</td><td>$825</td><td>$13,750</td></tr>
+          <tr><td>80% prefix-cached (900 in + 3,600 cached + 250 out)</td><td>$339</td><td>$5,650</td></tr>
+          <tr><td>Same cached + 1,200 hidden reasoning tokens</td><td>$1,059</td><td>$17,650</td></tr>
+        </tbody>
+      </table>
 
       <h2 id="s3">3. Time-to-first-token (TTFT) vs. tokens/sec &amp; latency budgets</h2>
       <div class="subtopic-card">
@@ -113,13 +142,13 @@
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 3 models cached + reasoning + Batch API unit economics, prefill/decode p95 latency, and 1M-request budgets.
+        <strong>Try it in Colab:</strong> Notebook 3 models cached + reasoning + Batch API unit economics, TTFT/TPOT p95 percentiles, and 1M-request budgets.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/03_tokens_latency_cost_caching_fallback.ipynb" download>Download Notebook 3</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/03_tokens_latency_cost_caching_fallback.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 3</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
       <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
 

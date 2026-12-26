@@ -38,7 +38,21 @@
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Streaming partial JSON</a>
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Truncation &amp; schema drift</a>
           <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Golden schema evals</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Native strict structured outputs beat prompt-only parsers.</li>
+          <li>Schema design: enums, required fields, nullable optionals, additionalProperties false.</li>
+          <li>Validate with Pydantic; syntax compliance and semantic accuracy are separate checks.</li>
+          <li>Repair loops are bounded; fail safely after one or two attempts.</li>
+          <li>Keep schemas shallow, static, and compatible with provider grammar limits.</li>
+          <li>Never persist or execute partial streamed JSON.</li>
+          <li>Version the schema and log schema_version.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. JSON mode, <code>response_format</code> &amp; strict structured-output APIs</h2>
@@ -101,7 +115,15 @@ class TicketExtraction(BaseModel):
         </ul>
       </div>
 
-      <p class="micro-snippet">Fallback boundary only — strip accidental fences, validate, allow one repair attempt, then escalate safely.</p>
+      <div class="code-label"><span>Python · fence stripping + bounded 1-attempt repair</span><span>1.2.3</span></div>
+      <pre><code>import re
+from pydantic import ValidationError
+
+clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip())
+try:
+    result = TicketExtraction.model_validate_json(clean)
+except ValidationError as err:
+    result = repair_once(clean, str(err))  # max 1 retry, then escalate safely</code></pre>
 
       <h2 id="s5">5. Handling arrays, nesting &amp; reference/recursion limits</h2>
       <div class="subtopic-card">
@@ -124,6 +146,15 @@ class TicketExtraction(BaseModel):
           <li><strong>Commit gate:</strong> never persist to DB or fire tools until stream terminates cleanly (<code>finish_reason == "stop"</code>) and passes full Pydantic validation.</li>
         </ul>
       </div>
+      <div class="code-label"><span>Python · progressive partial JSON UI + strict commit gate</span><span>1.2.3</span></div>
+      <pre><code>import jiter  # or partial_json_parser
+
+buf = []
+for delta in stream_deltas:
+    buf.append(delta)
+    preview = jiter.from_json("".join(buf).encode(), partial_mode="trailing-strings")
+    render_live_card(preview)  # UI preview only
+final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate after stop</code></pre>
 
       <h2 id="s7">7. Common failures: truncation, trailing commas &amp; schema drift</h2>
       <div class="subtopic-card">
@@ -149,13 +180,13 @@ class TicketExtraction(BaseModel):
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 1 puts <code>evidence_summary</code> before enums, strips markdown fences, and runs a bounded repair loop.
+        <strong>Try it in Colab:</strong> Notebook 1 puts <code>evidence_summary</code> before enums, strips markdown fences, and runs a bounded repair call.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/01_llm_api_prompts_structured.ipynb" download>Download Notebook 1</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/01_llm_api_prompts_structured.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 1</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
       <div class="callout blue"><strong>Source note:</strong> TCS from a public <a href="https://www.linkedin.com/posts/v-chandra-sekhar_tcs-asked-this-question-in-technical-round-activity-7473923835407273984-bqeD" target="_blank" rel="noopener">LinkedIn report</a>; Apple/Mistral from <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>.</div>
 

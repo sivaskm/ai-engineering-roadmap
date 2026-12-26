@@ -37,7 +37,21 @@
           <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Cutoff, freshness &amp; cadence</a>
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Hybrid RAG + fine-tuning</a>
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Rules engine / classifier vs LLM</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Deterministic code for math, rules, permissions, and exact workflows.</li>
+          <li>Prompting/long context for small static corpora.</li>
+          <li>RAG for fresh, private, cited, or ACL-scoped knowledge.</li>
+          <li>Fine-tuning for stable behavior/style/format after a measured baseline.</li>
+          <li>Fine-tuning does not solve knowledge freshness or citations.</li>
+          <li>Code wraps the model: pre/post-process and enforce thresholds outside the LLM.</li>
+          <li>Use hybrids when facts and behavior both need work.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. Retrieve vs. fine-tune vs. hardcode decision framework</h2>
@@ -50,6 +64,15 @@
             <tr><td><strong>2. Prompting / Long-Context (CAG)</strong></td><td>Small static corpus (&lt;80K tokens), uniform ACLs, paired with 90% prefix caching.</td><td>Corpus updates hourly or needs row-level ACLs.</td></tr>
             <tr><td><strong>3. RAG</strong></td><td>Large/fresh/private corpora, citations, per-user ACLs, GDPR deletion.</td><td>Failure is tone/DSL formatting rather than missing facts.</td></tr>
             <tr><td><strong>4. Fine-Tuning (SFT/LoRA/Distill)</strong></td><td>Stable style/DSL format, or distilling a 3K-token frontier prompt into a cheap small model at scale.</td><td>Memorizing changing facts or before measuring a prompt+RAG baseline.</td></tr>
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th>Concrete task</th><th>Best tier</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>Compute refund tax &amp; $200 cap</td><td>Deterministic code</td><td>Zero hallucination tolerance, exact auditability</td></tr>
+            <tr><td>Query 40-page static API handbook</td><td>Long-context + prefix cache</td><td>Zero vector infra needed; 90% cache read discount</td></tr>
+            <tr><td>Search 100K Confluence pages per role</td><td>RAG with ACL filter</td><td>Live edits, row-level ACLs, and required citations</td></tr>
+            <tr><td>5M/mo strict DSL SQL converter</td><td>Distilled / LoRA small model</td><td>Repeatable format + measured baseline pays back GPU cost</td></tr>
           </tbody>
         </table>
       </div>
@@ -95,6 +118,12 @@
           <li><strong>Post-processing:</strong> Pydantic schema checks, verifying returned citation IDs actually came from retrieved chunks, refund/approval dollar thresholds, and exact math in Python.</li>
         </ul>
       </div>
+      <div class="code-label"><span>Python · ACL filter, threshold abstention &amp; citation verification</span><span>1.2.7</span></div>
+      <pre><code>allowed = [d for d in docs if d["acl"] in user_acls and d["score"] &gt;= 0.25]
+if not allowed:
+    return {"status": "insufficient_evidence", "citations": []}
+valid_ids = {d["id"] for d in allowed}
+cited = [cid for cid in draft.citations if cid in valid_ids]  # strip hallucinated IDs</code></pre>
 
       <h2 id="s5">5. Knowledge cutoff, freshness &amp; update cadence</h2>
       <div class="subtopic-card">
@@ -124,13 +153,13 @@
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 4 runs the 4-tier selector, ACL-filtered extractive RAG with abstention, distillation breakeven math, and JSONL leakage checks.
+        <strong>Try it in Colab:</strong> Notebook 4 runs the 4-tier selector, ACL-filtered extractive RAG with abstention, prefix-cache vs. distillation breakeven math, and JSONL leakage checks.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/04_rag_vs_finetuning_vs_deterministic.ipynb" download>Download Notebook 4</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/04_rag_vs_finetuning_vs_deterministic.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 4</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
       <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>; Capgemini <a href="https://www.jointaro.com/interviews/companies/capgemini/experiences/genai-engineer-india-april-17-2026-no-offer-neutral-ff22cc5b/" target="_blank" rel="noopener">candidate report</a>).</div>
 

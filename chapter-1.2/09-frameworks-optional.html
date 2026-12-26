@@ -36,7 +36,20 @@
           <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>LiteLLM multi-provider router</a>
           <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Framework vs plain SDK</a>
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Pitfalls: bloat, churn &amp; leaks</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Plain SDK + Pydantic first for transparency and control.</li>
+          <li>Frameworks help for durable graphs, connectors, routing, and validation retries.</li>
+          <li>Inspect wire payloads; hidden prompts can break caching and add tokens.</li>
+          <li>Pin versions and keep domain code behind your own interface.</li>
+          <li>Own security, evals, and idempotency outside the framework.</li>
+          <li>Know what each library abstracts before adopting it.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. LangChain abstractions: chains, agents &amp; retrievers</h2>
@@ -89,7 +102,13 @@
         </table>
       </div>
 
-      <p class="micro-snippet">Boundary rule — domain code depends on your own gateway contract, not on framework objects.</p>
+      <div class="code-label"><span>Python · thin Protocol boundary isolating frameworks</span><span>1.2.9</span></div>
+      <pre><code>class LLMGateway(Protocol):
+    def extract_invoice(self, text: str) -&gt; InvoiceExtract: ...
+
+class InvoiceService:
+    def __init__(self, gateway: LLMGateway): self.gateway = gateway
+    def parse(self, text: str) -&gt; InvoiceExtract: return self.gateway.extract_invoice(text)</code></pre>
 
       <h2 id="s6">6. Framework pitfalls: hidden prompts, token bloat &amp; version churn</h2>
       <div class="subtopic-card">
@@ -103,13 +122,13 @@
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 5 wraps an invoice extraction service behind an <code>LLMGateway</code> protocol and swaps adapters cleanly.
+        <strong>Try it in Colab:</strong> Notebook 5 wraps an invoice extraction service behind an <code>LLMGateway</code> protocol and swaps concrete adapters cleanly.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/05_multimodal_and_frameworks_optional.ipynb" download>Download Notebook 5</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/05_multimodal_and_frameworks_optional.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 5</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <details class="qa">
         <summary>1. Would you use LangChain/LangGraph or call the provider SDK directly?</summary>
         <div class="answer"><ul>

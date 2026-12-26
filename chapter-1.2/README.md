@@ -4,14 +4,16 @@ A local, W3Schools-style tutorial plus Colab notebooks for the Chapter 1.2 topic
 
 ## Open the tutorial
 
-You can open `index.html` directly in a browser. For consistent local serving:
+Serve from the repository root so links back to the Roadmap Tracker (`../roadmap-app/`) work cleanly:
 
 ```powershell
-cd C:\Users\sksiv\Workspace\Learnings\chapter-1.2
+cd C:\Users\sksiv\Workspace\Learnings\ai-engineering-roadmap
 python -m http.server 8001
 ```
 
-Then open: `http://localhost:8001`
+Then open:
+- Roadmap App: `http://localhost:8001/roadmap-app/`
+- Chapter 1.2 Hub: `http://localhost:8001/chapter-1.2/`
 
 ## Topics
 
@@ -29,11 +31,11 @@ Then open: `http://localhost:8001`
 
 Located in `colabs/`:
 
-- `01_llm_api_prompts_structured.ipynb` — normalized multi-provider envelope, async semaphore retries, KV-cache prompt builder, strict Pydantic schemas & reasoning-field ordering, repair loop.
-- `02_tool_calling_and_evals.ipynb` — strict tool schemas, parallel dispatch, RBAC + HITL approvals, idempotency, cycle guard, prompt-injection security test, trajectory evals.
-- `03_tokens_latency_cost_caching_fallback.ipynb` — prefill/decode latency, reasoning tokens, prefix-cache hit/miss, semantic-cache pitfalls, circuit breaker & fallback routing.
-- `04_rag_vs_finetuning_vs_deterministic.ipynb` — 4-tier architecture selector, extractive RAG with abstention, prompt-vs-distillation breakeven calculator, JSONL hygiene audit.
-- `05_multimodal_and_frameworks_optional.ipynb` — optional lab for image tile/patch token math, PDF vs OCR cost, MIME/EXIF guard, and thin SDK/gateway adapter swapping.
+- `01_llm_api_prompts_structured.ipynb` — `responses.create` + transient retry guard, streaming deltas, `<context>` tag escaping + budget packing, strict Pydantic parsing (`evidence_summary` first), and bounded fence stripping + repair.
+- `02_tool_calling_and_evals.ipynb` — strict tool schemas, tenant RBAC + HITL approvals, idempotency deduplication, safe JSON/cycle guards, final-step `tool_choice="none"`, and prompt-injection trajectory evals.
+- `03_tokens_latency_cost_caching_fallback.ipynb` — cached + reasoning + Batch API costs, TTFT/TPOT p95 latency, tenant-isolated TTL cache store, semantic negation trap, batch `custom_id` recovery, and circuit-breaker failover.
+- `04_rag_vs_finetuning_vs_deterministic.ipynb` — 4-tier architecture selector, ACL-filtered extractive RAG with abstention, prefix-cached prompt vs. distillation breakeven, and JSONL leakage audit.
+- `05_multimodal_and_frameworks_optional.ipynb` — optional lab for image tile/patch token math, PDF/video token budgets, upload MIME/size guard, and runnable `LLMGateway` adapter swapping.
 
 ### Run in Colab
 

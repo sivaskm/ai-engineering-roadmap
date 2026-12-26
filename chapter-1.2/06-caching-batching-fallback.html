@@ -37,7 +37,21 @@
           <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Price/latency smart routing</a>
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Idempotency &amp; cache keys</a>
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Staleness &amp; safety evals</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Exact cache key includes tenant/ACL, model, prompt/schema versions, parameters, and doc fingerprints.</li>
+          <li>Prefix caching requires a byte-identical prefix; any early edit invalidates it.</li>
+          <li>Semantic caching is risky for negation, IDs, policy, permissions, and sensitive data.</li>
+          <li>Use batch/async APIs for offline work; map results by item ID.</li>
+          <li>Circuit breaker states: CLOSED → OPEN → HALF_OPEN; fallback only to evaluated models.</li>
+          <li>Bound retries; do not retry non-idempotent writes.</li>
+          <li>Audit stale hits, tenant isolation, and fallback quality.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. Semantic vs. exact/prefix caching &amp; invalidation</h2>
@@ -63,6 +77,13 @@
           <li><strong>Best fit:</strong> nightly evals, bulk classification, dataset synthesis, and document enrichment outside live RPM/TPM limits.</li>
         </ul>
       </div>
+      <div class="code-label"><span>JSONL · batch line keyed by custom_id</span><span>1.2.6</span></div>
+      <pre><code>batch_item = {
+    "custom_id": "doc-4821",
+    "method": "POST",
+    "url": "/v1/responses",
+    "body": {"model": "gpt-4.1-mini", "input": "Classify invoice #4821", "max_output_tokens": 80},
+}</code></pre>
 
       <h2 id="s3">3. Request batching &amp; concurrency tuning</h2>
       <div class="subtopic-card">
@@ -118,7 +139,13 @@
         </ul>
       </div>
 
-      <p class="micro-snippet">Cache-key rule — hash tenant + ACL + model + prompt/schema versions + document fingerprints + canonical messages.</p>
+      <div class="code-label"><span>Python · zero-leakage exact cache key</span><span>1.2.6</span></div>
+      <pre><code>import hashlib, json
+
+def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_hash: str, msgs: list) -&gt; str:
+    payload = {"tenant": tenant_id, "acl": sorted(acl), "model": model,
+               "prompt": prompt_ver, "docs": doc_hash, "messages": msgs}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()</code></pre>
 
       <h2 id="s7">7. Evaluating cached-response staleness &amp; safety</h2>
       <div class="subtopic-card">
@@ -131,13 +158,13 @@
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 3 simulates prefix-cache hits vs. timestamp misses, semantic-cache negation failure, and a full circuit-breaker failover.
+        <strong>Try it in Colab:</strong> Notebook 3 runs a tenant-isolated TTL cache, shows the semantic-cache negation false hit, extracts failed batch <code>custom_id</code>s, and runs a circuit-breaker failover.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/03_tokens_latency_cost_caching_fallback.ipynb" download>Download Notebook 3</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/03_tokens_latency_cost_caching_fallback.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 3</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
       <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
 

@@ -25,8 +25,6 @@
       <p class="lede">An LLM API is not a normal function call. It is a remote, probabilistic, metered service that can be slow, rate-limited, or unavailable. This topic explains how to understand that boundary—and how interviewers expect you to design around it.</p>
       <div class="meta-row">
         <span class="badge score-5">Importance 5/5 · must-have</span>
-        <span class="badge">Practice: Notebook 1</span>
-        <span class="badge">Concept-first · very little code</span>
       </div>
 
       <div class="callout">
@@ -62,6 +60,19 @@
           <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Observability</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Stateless request envelope: model, instructions, content, controls.</li>
+          <li>Trust hierarchy: system/developer &gt; user &gt; assistant/tool.</li>
+          <li>Inspect the response: output, usage, finish reason, provider request ID.</li>
+          <li>Retry only transient errors inside a total deadline; classify 400/401/429/5xx.</li>
+          <li>Streaming needs buffering, incremental UTF-8 decoding, and validation before side effects.</li>
+          <li>Large jobs need bounded concurrency, timeouts, and checkpoints.</li>
+          <li>Secrets, PII, and raw prompts are not log-safe by default.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. What a request and response really contain</h2>
@@ -183,7 +194,8 @@ print(response.text)
 print(response.usage_metadata)
 print(response.candidates[0].finish_reason)</code></pre>
 
-        <div class="callout blue"><strong>How to read these:</strong> the first line you should notice is not the model—it's where trusted instructions live. OpenAI uses <code>instructions</code>, Anthropic uses top-level <code>system</code>, and Gemini uses <code>system_instruction</code>. Your adapter converts all three into one internal result, then the rest of the app never sees vendor objects.</div>
+        <div class="callout blue"><strong>How to read these:</strong> the first line you should notice is not the model—it's where trusted instructions live. OpenAI uses <code>instructions</code> (Responses API) or <code>system</code>/<code>developer</code> messages in <code>chat.completions</code>, Anthropic uses top-level <code>system</code>, and Gemini uses <code>system_instruction</code>. Your adapter converts all three into one internal result, then the rest of the app never sees vendor objects.</div>
+        <p class="small"><strong>OpenAI Responses vs. Chat Completions:</strong> modern <code>client.responses.create</code> takes <code>instructions</code> + <code>input</code> and returns typed output items; legacy/universal <code>client.chat.completions.create</code> takes a <code>messages[]</code> list (still widely used for OpenAI-compatible gateways and tool loops like Notebook 2).</p>
       </div>
 
       <div class="subtopic-card">
@@ -300,27 +312,24 @@ answer = "".join(parts)
         <h4>What a guarded call looks like</h4>
         <p>You rarely write a retry loop by hand in production—SDKs and gateways do this. The snippet below shows the decision your adapter must make, in the smallest readable form.</p>
         <div class="code-label"><span>Python · retry only transient failures</span><span>small guard pattern</span></div>
-        <pre><code>import random
-import time
+        <pre><code>import random, time
+from openai import APIStatusError, APITimeoutError, RateLimitError
 
-RETRYABLE = {429, 500, 502, 503, 504, 529}
+RETRYABLE = {429, 500, 502, 503, 504}
 
-def call_with_deadline(make_call, *, max_attempts=4, deadline_s=10.0, base_delay=0.5):
+def call_with_deadline(fn, *, max_attempts=4, deadline_s=10.0, base_delay=0.5):
     start = time.monotonic()
     for attempt in range(max_attempts):
         try:
-            return make_call()
-        except ProviderError as error:
-            if error.status not in RETRYABLE:
-                raise  # 400/401/403/refusal: fail fast, do not retry unchanged
-            retry_after = error.retry_after or 0
-            backoff = random.uniform(0, min(8.0, base_delay * (2 ** attempt)))
-            delay = max(retry_after, backoff)
+            return fn()
+        except (RateLimitError, APITimeoutError, APIStatusError) as err:
+            if getattr(err, "status_code", 503) not in RETRYABLE or attempt == max_attempts - 1:
+                raise  # 400/401/403: fail fast, do not retry unchanged
+            delay = random.uniform(0, min(8.0, base_delay * (2 ** attempt)))
             if time.monotonic() - start + delay &gt;= deadline_s:
                 raise
-            time.sleep(delay)
-    raise TimeoutError("LLM retry deadline exceeded")</code></pre>
-        <p class="small">In the notebook you can break this pattern safely: force a 400, force repeated 503s, and watch whether it retries, times out, or degrades.</p>
+            time.sleep(delay)</code></pre>
+        <p class="small">In Notebook 1 you can run a live OpenAI call wrapped in this exact transient retry helper.</p>
       </div>
 
       <h2 id="s5">5. Authentication, quotas, and rate limits</h2>
@@ -374,6 +383,16 @@ def call_with_deadline(make_call, *, max_attempts=4, deadline_s=10.0, base_delay
         </div>
 
         <p><strong>Checkpointing is the interview differentiator.</strong> If the process crashes at document 31,000, completed IDs let it resume without re-billing or duplicating those 31,000 calls. For side-effecting work, checkpointing must also distinguish “called” from “completed.”</p>
+        <div class="code-label"><span>Python · async bounded concurrency + semaphore</span><span>1.2.1</span></div>
+        <pre><code>import asyncio
+from openai import AsyncOpenAI
+
+async def process_batch(docs: list[str], limit: int = 20):
+    client, sem = AsyncOpenAI(), asyncio.Semaphore(limit)
+    async def one(doc: str):
+        async with sem:
+            return await client.responses.create(model="gpt-4.1-mini", input=doc, timeout=15.0)
+    return await asyncio.gather(*(one(d) for d in docs), return_exceptions=True)</code></pre>
       </div>
 
       <div class="subtopic-card">
@@ -450,10 +469,10 @@ def call_with_deadline(make_call, *, max_attempts=4, deadline_s=10.0, base_delay
       </div>
 
       <div class="callout blue">
-        <strong>Hands-on practice:</strong> the blog explains the decisions. Notebook 1 is where the request wrapping, stream parsing, retry behavior, validation, and concurrency patterns are implemented and exercised.
+        <strong>Try it in Colab:</strong> Notebook 1 runs live OpenAI <code>responses.create</code> calls with transient retry backoff, streaming deltas, tag-escaped context packing, strict Pydantic parsing, and bounded repair.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/01_llm_api_prompts_structured.ipynb" download>Open the hands-on notebook</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/01_llm_api_prompts_structured.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 1</a>
       </div>
 
       <h2 id="qa">Interview practice</h2>

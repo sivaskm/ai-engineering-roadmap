@@ -39,13 +39,28 @@
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>ReAct loops &amp; safeguards</a>
           <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Sandboxing, timeouts &amp; RBAC</a>
           <a class="syllabus-jump" href="#s9"><span class="jump-num">9</span>MCP &amp; trajectory evals</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>The model proposes tool calls; your backend executes them.</li>
+          <li>Tool schema: name, description, strict parameters, enums, required fields.</li>
+          <li>Validate tool name, arguments, and permissions before execution.</li>
+          <li>Read tools vs write tools; writes need approval, idempotency, and audit logs.</li>
+          <li>Bound steps, tokens, and time; detect repeated calls; return structured errors.</li>
+          <li>Evaluate tool selection, arguments, task success, and unsafe actions.</li>
+          <li>MCP adds tool connectivity and supply-chain risks.</li>
+        </ul>
       </div>
 
       <h2 id="s1">1. Tool/function calling request format &amp; JSON Schema</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">4.1</span> Contract structure &amp; strict mode</h3>
         <ul>
+          <li><strong>How it works under the hood:</strong> schemas are serialized into the model context (and constrained grammar when <code>strict: true</code>); instead of finishing prose, the model stops with <code>finish_reason="tool_calls"</code> (Anthropic: <code>stop_reason="tool_use"</code>) emitting <code>{id, name, arguments}</code>, then waits for your backend to append a matching <code>role: "tool"</code> result on the next stateless call.</li>
           <li><strong>Schema fields:</strong> <code>name</code>, natural-language <code>description</code> (acts as prompt!), and JSON Schema <code>parameters</code> (<code>required</code>, <code>enum</code>, <code>additionalProperties: false</code>).</li>
           <li><strong>Strict tool use:</strong> enable <code>strict: true</code> (supported by OpenAI &amp; Anthropic) so constrained decoding enforces valid tool parameter types/keys at token time.</li>
           <li><strong>Example formatting:</strong> include expected ID formats (e.g., <code>ORD-1001</code>) and explicit <em>when not to call</em> guidance in descriptions.</li>
@@ -87,6 +102,15 @@
           <li><strong>Return structured errors:</strong> never crash the loop on bad args—return <code>{"error": "validation_error", "hint": "order_id must match ORD-XXXX"}</code> as a <code>tool</code> message so the model can self-correct.</li>
         </ul>
       </div>
+      <div class="code-label"><span>Python · safe arg parse, cycle guard &amp; recovery message</span><span>1.2.4</span></div>
+      <pre><code>try:
+    args = OrderArgs.model_validate_json(call.function.arguments)
+    sig = (call.function.name, args.model_dump_json())
+    result = {"error": "duplicate call"} if sig in seen else run_tool(args)
+    seen.add(sig)
+except (json.JSONDecodeError, ValidationError) as err:
+    result = {"error": "validation_error", "hint": str(err)}
+messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(result)})</code></pre>
 
       <h2 id="s4">4. Multi-tool selection, parallel calls &amp; <code>tool_choice</code></h2>
       <div class="subtopic-card">
@@ -174,13 +198,13 @@
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 2 tests parallel dispatch, tenant RBAC, HITL approvals, idempotency deduplication, prompt-injection defense, and trajectory evals.
+        <strong>Try it in Colab:</strong> Notebook 2 tests strict tool schemas, tenant RBAC, HITL approvals, idempotency deduplication, safe JSON/cycle guards, and prompt-injection trajectory evals.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/02_tool_calling_and_evals.ipynb" download>Download Notebook 2</a>
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.2/colabs/02_tool_calling_and_evals.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 2</a>
       </div>
 
-      <h2>Interview questions</h2>
+      <h2 id="qa">Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
       <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
 

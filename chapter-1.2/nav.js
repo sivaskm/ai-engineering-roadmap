@@ -289,10 +289,6 @@
   // Route blog notebook buttons directly to Google Colab via GitHub
   document.querySelectorAll(".colab-btn").forEach(function (btn) {
     var href = btn.getAttribute("href") || "";
-    if (href.indexOf("colab.research.google.com") !== -1 && btn.closest(".btn-row")) {
-      btn.style.display = "none";
-      return;
-    }
     if (href.indexOf("colabs/") === 0 && href.indexOf(".ipynb") !== -1) {
       btn.setAttribute("href", COLAB_BASE + href);
       btn.setAttribute("target", "_blank");
@@ -329,8 +325,9 @@
   var TYPE_WORDS = {
     "str": 1, "int": 1, "float": 1, "bool": 1, "dict": 1, "list": 1, "tuple": 1, "set": 1,
     "object": 1, "Exception": 1, "ValueError": 1, "TimeoutError": 1, "ValidationError": 1,
+    "APIStatusError": 1, "APITimeoutError": 1, "RateLimitError": 1,
     "BaseModel": 1, "Field": 1, "Literal": 1, "Protocol": 1, "Any": 1, "Optional": 1,
-    "dataclass": 1, "asyncio": 1, "httpx": 1, "json": 1, "OpenAI": 1, "AsyncOpenAI": 1,
+    "dataclass": 1, "asyncio": 1, "httpx": 1, "jiter": 1, "json": 1, "OpenAI": 1, "AsyncOpenAI": 1,
     "Anthropic": 1, "AsyncAnthropic": 1, "genai": 1, "types": 1, "Counter": 1, "re": 1,
     "hashlib": 1, "time": 1, "random": 1, "math": 1
   };
