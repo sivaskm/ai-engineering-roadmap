@@ -18,7 +18,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Framework shortcuts <span class="small">(optional)</span></h1>
-      <p class="lede">Libraries like LangChain/LangGraph, LlamaIndex, Instructor, Outlines, and LiteLLM accelerate specific slices of AI engineering. Know what each abstracts, where it leaks, and when plain SDK code wins.</p>
+      <p class="lede">AI libraries accelerate specific layers—routing, Pydantic validation retries, document connectors, or durable agent state—but hiding simple HTTP calls behind heavy abstractions makes prompts, caching, and latency harder to debug.</p>
       <div class="meta-row">
         <span class="badge score-2">Importance 2/5 · optional</span>
       </div>
@@ -54,54 +54,55 @@
 
       <h2 id="s1">1. LangChain abstractions: chains, agents &amp; retrievers</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.1</span> LCEL, <code>.with_structured_output()</code> &amp; LangGraph</h3>
+        <h3><span class="sub-num">9.1</span> What LangChain vs. LangGraph actually do</h3>
+        <p>Early LLM engineers reached for LangChain to chain prompts together (`LCEL`). For basic 2–3 step API calls, plain Python functions are shorter and easier to trace—where the ecosystem actually shines is <strong>LangGraph</strong>:</p>
         <ul>
-          <li><strong>LangChain:</strong> runnable LCEL chains, retriever interfaces, and <code>.with_structured_output()</code> wrappers.</li>
-          <li><strong>LangGraph:</strong> cyclic stateful agent graphs with durable checkpointing and multi-hour human-in-the-loop pause/resume.</li>
-          <li><strong>Leakage pitfall:</strong> switching models under <code>.with_structured_output()</code> can silently downgrade from native tool/strict mode to fragile prompt parsing.</li>
+          <li><strong>LangGraph durable checkpointing:</strong> models an agent as a graph whose state is snapshotted to Postgres/SQLite after every step (keyed by <code>thread_id</code>). If an agent pauses overnight waiting for a human refund approval or crashes mid-run, it resumes cleanly from the exact saved node.</li>
+          <li><strong>Where abstractions leak:</strong> wrappers like <code>.with_structured_output()</code> can silently fall back from strict schema enforcement to fragile text prompting when you swap models unless you inspect the underlying wire requests.</li>
         </ul>
       </div>
 
       <h2 id="s2">2. LlamaIndex: indexes, query engines &amp; node parsers</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">9.2</span> Document-centric RAG abstractions</h3>
+        <p>LlamaIndex specializes in loading messy enterprise sources (Notion, Google Drive, SharePoint, complex PDFs) and splitting them into linked hierarchical chunks (<strong>Node Parsers</strong>, e.g., matching a tiny 128-token child sentence while returning its full 1,024-token parent paragraph).</p>
         <ul>
-          <li><strong>Strengths:</strong> rich enterprise file connectors, hierarchical node parsers (parent-child chunking + metadata), vector indexes, and router query engines.</li>
-          <li><strong>Pitfalls:</strong> multi-schema routing prompts can misroute on weak models, and default synthesis prompts can bloat tokens—always inspect and eval retrieved nodes directly.</li>
+          <li><strong>Pitfalls to watch:</strong> default query engines bundle multi-step synthesis prompts behind the scenes that bloat tokens and confuse debugging—always inspect exact chunks and prompts sent to the model.</li>
         </ul>
       </div>
 
       <h2 id="s3">3. Instructor &amp; Outlines for structured outputs</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.3</span> Validation-retry vs. logit grammar masking</h3>
-        <ul>
-          <li><strong>Instructor:</strong> wraps hosted APIs with Pydantic, running automatic <em>generate &rarr; validate &rarr; retry with ValidationError</em> loops (watch blind <code>max_retries</code> multiplying latency/cost and strict coercion loops on string numbers like <code>"19.99"</code>).</li>
-          <li><strong>Outlines:</strong> compiles JSON Schemas/regex into FSM token masks inside self-hosted vLLM/SGLang engines (never construct dynamic per-request schemas or you bypass grammar caching and spike CPU).</li>
-        </ul>
+        <h3><span class="sub-num">9.3</span> Application retry loops vs. GPU-level grammar masking</h3>
+        <p>Both libraries output Pydantic models, but they operate at completely different places in the stack:</p>
+        <div class="example-strip">
+          <div><strong>Instructor (hosted APIs):</strong> wraps OpenAI/Anthropic calls, catches Pydantic <code>ValidationError</code>s in Python, and re-prompts the LLM with the error traceback to self-correct. Watch high <code>max_retries</code> multiplying latency and spend!</div>
+          <div><strong>Outlines (self-hosted vLLM / SGLang):</strong> compiles JSON Schemas/regexes directly into finite-state machine logit masks inside your own GPU engine—guaranteeing syntax in 1 pass, provided schemas are static so compiled grammars stay cached!</div>
+        </div>
       </div>
 
       <h2 id="s4">4. LiteLLM for unified multi-provider routing</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.4</span> Gateway normalization &amp; caveats</h3>
+        <h3><span class="sub-num">9.4</span> One proxy &amp; SDK across 100+ providers</h3>
+        <p>LiteLLM acts as a universal translation layer: your code speaks one OpenAI-style client interface, while LiteLLM translates to Anthropic, Gemini, Bedrock, or local vLLM—plus built-in fallback cascades, virtual API keys, and per-team spend caps.</p>
         <ul>
-          <li><strong>Strengths:</strong> OpenAI-shaped interface across 100+ hosted/local providers, fallback cascades, virtual keys, and spend caps.</li>
-          <li><strong>Caveats:</strong> provider-specific features (Anthropic <code>cache_control</code>, OpenAI Responses typed items) can lag behind, and tight proxy timeouts break long structured generations.</li>
+          <li><strong>Caveats:</strong> brand-new provider parameters (like Anthropic <code>cache_control</code> blocks or OpenAI Responses typed items) can lag behind native SDKs, and misconfigured proxy timeouts silently abort slow reasoning generations.</li>
         </ul>
       </div>
 
       <h2 id="s5">5. When to use a framework vs. plain SDK calls</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">9.5</span> Decision table + thin adapter boundary</h3>
+        <h3><span class="sub-num">9.5</span> Decision table + keeping frameworks behind a wall</h3>
+        <p>Never let LangChain, LlamaIndex, or LiteLLM types spread throughout your business logic. Define one tiny Python <code>Protocol</code> in your domain code and wrap whichever library or raw SDK you choose underneath:</p>
         <table>
           <thead><tr><th>Use Plain SDK + Pydantic</th><th>Use a Focused Library / Framework</th></tr></thead>
           <tbody>
-            <tr><td>Single calls, extraction, or bounded 3–5 step tool loops</td><td>Multi-hour durable HITL pause/resume graphs (LangGraph)</td></tr>
-            <tr><td>Byte-exact KV-prefix caching control</td><td>Multi-provider virtual-key governance &amp; routing (LiteLLM)</td></tr>
-            <tr><td>Strict p95 latency, custom timeouts &amp; transparent logs</td><td>Complex enterprise file ingestion &amp; node parsing (LlamaIndex)</td></tr>
+            <tr><td>Single extractions, chat, or bounded 3–5 step tool loops</td><td>Multi-hour durable HITL pause/resume graphs (<strong>LangGraph</strong>)</td></tr>
+            <tr><td>Byte-exact KV-prefix caching and custom HTTP pools</td><td>Multi-provider virtual-key governance &amp; routing (<strong>LiteLLM</strong>)</td></tr>
+            <tr><td>Strict p95 latency and transparent logs</td><td>Complex enterprise file connectors &amp; parent-child chunking (<strong>LlamaIndex</strong>)</td></tr>
           </tbody>
         </table>
       </div>
-
       <div class="code-label"><span>Python · thin Protocol boundary isolating frameworks</span><span>1.2.9</span></div>
       <pre><code>class LLMGateway(Protocol):
     def extract_invoice(self, text: str) -&gt; InvoiceExtract: ...
@@ -114,10 +115,10 @@ class InvoiceService:
       <div class="subtopic-card">
         <h3><span class="sub-num">9.6</span> Four survival rules</h3>
         <ul>
-          <li><strong>Inspect wire payloads:</strong> log exact rendered messages to catch hidden default prompts breaking prefix cache or adding tokens.</li>
-          <li><strong>Pin versions:</strong> agent frameworks churn rapidly—never float major versions in prod.</li>
-          <li><strong>Own security in backend code:</strong> frameworks do not enforce your tenant RBAC, idempotency, or PII redaction.</li>
-          <li><strong>Keep evals framework-free:</strong> benchmark contracts independently so swapping libraries never invalidates history.</li>
+          <li><strong>Inspect wire payloads:</strong> log the exact JSON sent to providers; framework default templates often prepend dynamic wrapper text that breaks prefix caching.</li>
+          <li><strong>Pin dependency versions:</strong> agent frameworks refactor rapidly across minor releases—never float major versions in production.</li>
+          <li><strong>Own security outside the framework:</strong> tenant RBAC checks, idempotency keys, and PII redaction belong in your backend code.</li>
+          <li><strong>Keep evals framework-agnostic:</strong> test golden inputs → typed outputs across your <code>LLMGateway</code> so swapping libraries never invalidates benchmarks.</li>
         </ul>
       </div>
 

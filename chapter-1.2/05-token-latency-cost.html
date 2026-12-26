@@ -18,7 +18,7 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Token, latency &amp; cost budgets</h1>
-      <p class="lede">Every LLM call has a token budget, a latency budget, and unit economics. Model prefill vs. decode physics, hidden reasoning tokens, cache-hit billing, and p95/p99 SLOs before shipping.</p>
+      <p class="lede">Every LLM request consumes a token budget, a latency budget, and real dollars. Understanding GPU prefill vs. decode physics explains why output tokens cost 3–10&times; more, why reasoning models surprise budgets, and where to cut latency and spend.</p>
       <div class="meta-row">
         <span class="badge score-4">Importance 4/5 · strong</span>
       </div>
@@ -56,22 +56,33 @@
 
       <h2 id="s1">1. Token counting, tokenizers &amp; BPE/byte-level encoding</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.1</span> Why character heuristics break</h3>
+        <h3><span class="sub-num">5.1</span> Why “divide words by 0.75” fails in production</h3>
+        <p>LLMs do not read words or characters—they read <strong>subword pieces called tokens</strong> built with Byte-Pair Encoding (BPE). Common English words (<code>"refund"</code>) take 1 token, while rare IDs, JSON punctuation, code, and non-English scripts break into many pieces.</p>
+        <div class="example-strip">
+          <div><strong>English prose:</strong> 100 chars of plain English is typically ~25 tokens (~4 chars/token).</div>
+          <div class="bad"><strong>JSON, code &amp; non-Latin text:</strong> UUIDs, heavy whitespace, Hindi, or CJK can take 1.5–4&times; more tokens per character—blowing through naive character limits.</div>
+        </div>
         <ul>
-          <li><strong>BPE / byte-level BPE:</strong> models split text into subword/byte tokens (e.g., <code>tiktoken</code> <code>cl100k_base</code> / <code>o200k_base</code>).</li>
-          <li><strong>Pre-call counting:</strong> count OpenAI tokens locally with <code>tiktoken</code>; for Anthropic or Gemini, call their provider <code>count_tokens</code> API endpoints.</li>
-          <li><strong>Heuristic limit:</strong> ~4 chars/token holds roughly for English prose, but JSON whitespace, UUIDs, code symbols, and non-Latin scripts (Hindi, CJK) inflate token counts 1.5–4&times;.</li>
-          <li><strong>Window vs. output cap:</strong> context window = total input + output capacity; <code>max_output_tokens</code> caps generation only (you must still budget input so both fit).</li>
+          <li><strong>How to count accurately before sending:</strong> use <code>tiktoken</code> (<code>o200k_base</code>) locally for OpenAI models; call provider <code>count_tokens</code> API endpoints for Anthropic and Gemini since their exact tokenizers aren't local pip packages.</li>
+          <li><strong>Context window vs. <code>max_output_tokens</code>:</strong> context window is your <em>total</em> shared ceiling (<code>input + output &le; window</code>). Setting <code>max_output_tokens=1000</code> only caps the answer length, so you must leave headroom or the call rejects.</li>
         </ul>
       </div>
 
       <h2 id="s2">2. Input vs. output token pricing &amp; total-cost estimation</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.2</span> Hardware asymmetry, reasoning tokens &amp; agent loops</h3>
+        <h3><span class="sub-num">5.2</span> Why output tokens cost 3–10&times; more (GPU hardware physics)</h3>
+        <p>Generating an LLM response happens in two completely different phases inside the GPU:</p>
+        <div class="concept-diagram" role="img" aria-label="Diagram comparing parallel compute-bound prefill generating the first token against sequential memory-bandwidth-bound decode generating one token per step.">
+          <span class="concept-label">Inference physics: prefill vs. decode</span>
+          <div class="flow-row">
+            <div class="flow-box"><strong>Phase 1 · Prefill (Input)</strong><span>Reads all 2,000 prompt tokens <em>in parallel</em> → GPU compute cores run at full speed → produces Token #1 (sets <strong>TTFT</strong>)</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Phase 2 · Decode (Output)</strong><span>Generates 1 token at a time; reads tens of GB of weights + KV cache from GPU memory (HBM) for <em>every single word</em> → memory-bandwidth-bound (sets <strong>TPOT</strong>)</span></div>
+          </div>
+        </div>
         <ul>
-          <li><strong>Why output costs 3–10&times; more:</strong> prefill runs parallel matrix-matrix math (compute-bound); decode runs 1 token sequentially per step, reading weights + KV cache from GPU HBM every token (memory-bandwidth-bound).</li>
-          <li><strong>Hidden reasoning tokens:</strong> thinking tokens generated before final answers are billed at <strong>output token rates</strong> and inflate TTFT.</li>
-          <li><strong>Agent compounding trap:</strong> a 5-step agent re-sends growing history each turn (2K+4K+6K+8K+10K = 30K input tokens) unless prefix-cached and compacted.</li>
+          <li><strong>Why reasoning tokens surprise bills:</strong> thinking models generate hundreds of hidden reasoning tokens <em>before</em> printing a 20-token JSON answer—you wait longer for the first visible token AND pay output prices for every hidden thinking token.</li>
+          <li><strong>How 5-step agents compound cost:</strong> because LLM APIs are stateless, each agent step re-sends the growing history: Step 1 sends 2K tokens → Step 2 sends 4K → Step 3 sends 6K → Step 4 sends 8K → Step 5 sends 10K = <strong>30K total input tokens</strong> for one user turn unless prefix-cached and compacted!</li>
         </ul>
       </div>
 
@@ -93,51 +104,53 @@
 
       <h2 id="s3">3. Time-to-first-token (TTFT) vs. tokens/sec &amp; latency budgets</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.3</span> End-to-end latency formula &amp; p95 SLOs</h3>
+        <h3><span class="sub-num">5.3</span> Where end-to-end wait time goes &amp; why averages lie</h3>
+        <p>Total wait time breaks cleanly into four parts: <code>Total Latency &approx; Network/Queue + Retrieval/Tools + TTFT + TPOT &times; (Output_Tokens - 1)</code>.</p>
         <ul>
-          <li><strong>Formula:</strong> <code>Latency &approx; Network/Queue + Retrieval/Tools + TTFT + TPOT &times; (Output_Tokens - 1)</code>.</li>
-          <li><strong>TTFT (Prefill + Queue + Reasoning):</strong> cut via shorter prompts, prefix caching, parallel retrieval, and lowering <code>reasoning_effort</code> on simple routes.</li>
-          <li><strong>TPOT / ITL (Decode tokens/sec):</strong> cut via smaller/quantized models, tighter output schemas, and continuous batching.</li>
-          <li><strong>Percentiles over averages:</strong> averages hide tail pain—set SLOs on <strong>p95 / p99</strong> per stage (auth 20ms, hybrid search 120ms, rerank 150ms, TTFT 600ms, decode 1.5s).</li>
+          <li><strong>TTFT (Time To First Token):</strong> how long the user stares at a blank box before word 1 appears. Driven by retrieval time + prompt length (prefill) + hidden thinking tokens. <em>Cut it</em> via prefix caching, fewer retrieved chunks, parallel RAG, and streaming immediately.</li>
+          <li><strong>TPOT / ITL (Time Per Output Token):</strong> reading speed once words start streaming (say 12ms/token &approx; 80 tok/s). <em>Cut it</em> via smaller/quantized models and shorter structured outputs.</li>
+          <li><strong>Always track p95/p99, never just averages:</strong> if 9 requests finish in 350ms and 1 retry takes 4s, the average looks fine (~715ms) while 10% of users hate your product. Budget p95 per hop (e.g., auth 20ms, hybrid search 120ms, rerank 150ms, TTFT 600ms, decode 1.5s).</li>
         </ul>
       </div>
 
       <h2 id="s4">4. Reducing tokens via compaction, summarization &amp; precision</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.4</span> High-leverage token cuts</h3>
+        <h3><span class="sub-num">5.4</span> Trim tokens before buying a smaller/weaker model</h3>
+        <p>Cutting prompt size and output verbosity lowers cost and latency simultaneously—without losing frontier accuracy:</p>
         <ul>
-          <li><strong>Precision retrieval:</strong> rerank top-25 &rarr; top-5 rather than stuffing 20 noisy chunks.</li>
-          <li><strong>History compaction &amp; observation masking:</strong> summarize old turns; replace bulky historical tool dumps with 1-line stubs.</li>
-          <li><strong>Tight output contracts:</strong> use compact enums/IDs and skip verbose prose explanations on automated routes.</li>
+          <li><strong>Precision retrieval:</strong> fetch 25 candidates and rerank down to top-5 focused chunks instead of pasting 20 noisy pages.</li>
+          <li><strong>History compaction &amp; masking:</strong> summarize older turns and replace old bulky tool dumps with 1-line references.</li>
+          <li><strong>Tight output contracts:</strong> return enums and IDs (<code>"billing"</code>, <code>"ORD-1001"</code>) instead of three-sentence justifications when UI doesn't display prose.</li>
         </ul>
       </div>
 
       <h2 id="s5">5. Caching economics &amp; cache-hit billing</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.5</span> Prefix-cache discounts &amp; break-even</h3>
+        <h3><span class="sub-num">5.5</span> Prefix-cache discounts &amp; break-even intuition</h3>
+        <p>During prefill, the server saves intermediate attention math (<strong>KV cache</strong>) for repeated prefixes above ~1,024 tokens so later requests skip recomputing them and pay a <strong>50%–90% discount</strong> on cached input tokens:</p>
         <ul>
-          <li><strong>Savings:</strong> provider prefix/prompt caching cuts repeated input reads by <strong>50%–90%</strong> and lowers TTFT.</li>
-          <li><strong>Write premium check:</strong> Anthropic ephemeral cache writes cost ~1.25&times; and reads 0.1&times; (breaking even after ~2 hits in TTL); OpenAI automatic prefix caching discounts matched blocks with zero write surcharge.</li>
-          <li><strong>Audit usage fields:</strong> track <code>cached_tokens / input_tokens</code> in logs to catch accidental prefix invalidations.</li>
+          <li><strong>Anthropic vs. OpenAI billing:</strong> Anthropic requires explicit <code>cache_control: {"type": "ephemeral"}</code> breakpoints and charges ~<strong>1.25&times;</strong> to write the prefix (5-min TTL) then <strong>0.1&times;</strong> per read (90% off)—so <strong>2 hits within 5 minutes already save money</strong>. OpenAI matches prefixes automatically with zero write surcharge.</li>
+          <li><strong>Verify cache hits in telemetry:</strong> log <code>cached_tokens / input_tokens</code> on every request; if cache rate suddenly drops to 0%, someone probably inserted a dynamic timestamp near the top of the system prompt.</li>
         </ul>
       </div>
 
       <h2 id="s6">6. Setting per-request &amp; per-user spend limits</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">5.6</span> Guardrails against runaway spend</h3>
+        <p>One stuck agent loop or abusive script can burn a month's API budget in 20 minutes unless every request and tenant is capped:</p>
         <ul>
-          <li><strong>Per-request caps:</strong> task-specific <code>max_output_tokens</code> (e.g., 128 for classifiers, 512 for summaries), agent <code>max_steps</code>, and total request deadlines.</li>
-          <li><strong>Per-tenant quotas:</strong> reserve worst-case tokens in Redis token buckets upfront, reconcile actual <code>usage</code> post-call, and shed/downgrade to a mini tier on soft-cap breach.</li>
+          <li><strong>Per-request limits:</strong> assign task-sized <code>max_output_tokens</code> (128 for classifiers, 600 for summaries), loop <code>max_steps</code>, and wall-clock timeouts.</li>
+          <li><strong>Two-step tenant quotas (reserve → reconcile):</strong> before calling the LLM, reserve estimated input + max output tokens from the tenant's Redis bucket; after the response returns, reconcile against actual <code>usage</code> and downgrade or rate-limit over-budget tenants cleanly.</li>
         </ul>
       </div>
 
       <h2 id="s7">7. Monitoring token usage drift &amp; cost anomalies</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.7</span> Day-one billing &amp; SLO alerts</h3>
+        <h3><span class="sub-num">5.7</span> Day-one alerts every production team sets</h3>
         <ul>
-          <li><strong>Cost-per-DAU / cost-per-request spikes:</strong> detect prompt bloat, runaway agent loops, or tenant abuse fast.</li>
-          <li><strong>Cache-hit drop alert:</strong> sudden fall in <code>cached_tokens</code> indicates a dynamic byte slipped into the static prefix.</li>
-          <li><strong>Truncation &amp; reasoning ratio:</strong> alert if <code>finish_reason == "length"</code> or <code>reasoning_tokens</code> spikes after a deploy.</li>
+          <li><strong>Cost-per-request / cost-per-DAU spikes:</strong> catches accidental prompt bloat, model swaps, or client retry storms within minutes.</li>
+          <li><strong>Prefix cache-hit rate drops:</strong> signals accidental prefix invalidation destroying your 90% input savings.</li>
+          <li><strong>Truncation &amp; reasoning spikes:</strong> alert when <code>finish_reason == "length"</code> or <code>reasoning_tokens</code> surges right after a deployment.</li>
         </ul>
       </div>
 
