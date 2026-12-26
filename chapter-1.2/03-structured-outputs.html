@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.2.3 Structured Outputs &amp; JSON Schema | LLM Fundamentals</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="03">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.3</span></nav>
+    <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Structured outputs &amp; JSON schema validation</h1>
+      <p class="lede">Applications need typed data contracts, not free-form prose. Strict structured outputs use grammar-constrained decoding to enforce valid JSON syntax at token sampling time—paired with Pydantic validation, reasoning-field ordering, and semantic accuracy evals.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+        <span class="badge">8 syllabus subtopics</span>
+        <span class="badge">Notebook 1</span>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Avoid prompt-only parsers in production. Use native strict structured outputs (constrained decoding via CFG/FSM logit masking), place a free-text evidence/reasoning field before decision enums so reasoning doesn't degrade, validate with Pydantic at the boundary, and evaluate syntactic + semantic accuracy separately.”
+      </div>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>JSON mode &amp; strict APIs</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Robust schemas &amp; enums</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Pydantic model generation</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Validation &amp; repair loops</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Arrays, nesting &amp; limits</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Streaming partial JSON</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Truncation &amp; schema drift</a>
+          <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Golden schema evals</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. JSON mode, <code>response_format</code> &amp; strict structured-output APIs</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.1</span> How the three enforcement levels differ</h3>
+        <table>
+          <thead><tr><th>Mode</th><th>How it works</th><th>Guarantee</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Prompt hinting</strong> (e.g., <code>StructuredOutputParser</code>)</td><td>Appends format instructions in prompt; strips markdown post-hoc.</td><td>None—breaks on fences, extra prose, renamed keys.</td></tr>
+            <tr><td><strong>JSON Mode</strong> (<code>type: "json_object"</code>)</td><td>Ensures valid JSON syntax only.</td><td>Syntax only; keys, types, and enums can still drift.</td></tr>
+            <tr><td><strong>Strict Structured Outputs</strong> (Constrained Decoding)</td><td>Compiles JSON Schema into a Context-Free Grammar (CFG) / FSM and masks invalid tokens with <code>-inf</code> logits at each decoding step.</td><td>100% schema adherence (unless truncated by <code>max_output_tokens</code> or refused).</td></tr>
+          </tbody>
+        </table>
+        <div class="gfg-key"><strong>Provider endpoints:</strong> OpenAI Responses API uses <code>text.format</code> (<code>client.responses.parse(..., text_format=Model)</code>); Chat Completions uses <code>response_format</code>; Anthropic uses <code>output_config.format</code>; Google GenAI uses <code>response_mime_type="application/json"</code> + <code>response_schema=Model</code>.</div>
+      </div>
+
+      <h2 id="s2">2. Authoring robust JSON Schemas &amp; constraining enums</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.2</span> Strict schema rules &amp; reasoning-degradation fix</h3>
+        <ul>
+          <li><strong><code>additionalProperties: false</code>:</strong> mandatory on every object in OpenAI/Anthropic strict mode to forbid hallucinated keys.</li>
+          <li><strong>Enums &amp; nullable optionals:</strong> constrain closed categories with <code>Literal[...]</code> / <code>enum</code>, and model optional fields as <code>str | None</code> (<code>["string", "null"]</code>) because strict mode requires every property inside <code>required</code>.</li>
+          <li><strong>Avoid reasoning degradation:</strong> research (<em>“Let Me Speak Freely?”</em>) showed forcing strict JSON before reasoning drops logic accuracy. Fix this by placing an unconstrained <code>evidence_summary</code> or <code>reasoning</code> field <strong>first</strong> in the schema (or using a two-step Think &rarr; Extract flow).</li>
+        </ul>
+      </div>
+
+      <h2 id="s3">3. Pydantic / typed model generation from schemas</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.3</span> Single source of truth in Python</h3>
+        <p>Define contracts once in Pydantic v2: SDKs compile <code>Model.model_json_schema()</code> for the API request, and <code>Model.model_validate_json()</code> enforces extra Python rules (<code>min_length</code>, regexes, cross-field validators) at the application boundary.</p>
+      </div>
+
+      <div class="code-label"><span>Python · Pydantic v2 contract with reasoning field first</span><span>1.2.3</span></div>
+      <pre><code>from typing import Literal
+from pydantic import BaseModel, Field
+
+class TicketExtraction(BaseModel):
+    # Emitted first under constrained decoding so the model grounds evidence before choosing labels
+    evidence_summary: str = Field(min_length=5, max_length=240, description="Quoted facts from ticket")
+    intent: Literal["billing", "technical", "account", "other"]
+    urgency: Literal["low", "medium", "high"]
+    needs_human: bool
+    policy_number: str | None = Field(default=None, description="Null if absent")
+
+# OpenAI Responses API:
+# resp = client.responses.parse(model="gpt-4.1-mini", input=text, text_format=TicketExtraction)
+# ticket = resp.output_parsed</code></pre>
+
+      <h2 id="s4">4. Post-hoc validation, repair &amp; retry loops</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.4</span> Defensive parsing for fallback &amp; legacy models</h3>
+        <p>If you fail over to a model without strict grammar mode, strip accidental markdown fences, validate with Pydantic, and allow at most <strong>1–2 bounded repair retries</strong> feeding the exact <code>ValidationError</code> back before failing safely.</p>
+      </div>
+
+      <div class="code-label"><span>Python · fence stripping + bounded 1-attempt repair</span><span>defensive boundary</span></div>
+      <pre><code>import re
+from pydantic import ValidationError
+
+def strip_fences(raw: str) -> str:
+    m = re.search(r"```(?:json)?\s*(.*?)\s*```", raw, flags=re.DOTALL)
+    return m.group(1) if m else raw.strip()
+
+def parse_or_repair(raw_text: str, repair_fn, max_repairs: int = 1) -> TicketExtraction:
+    current = raw_text
+    for attempt in range(max_repairs + 1):
+        try:
+            return TicketExtraction.model_validate_json(strip_fences(current))
+        except (ValidationError, ValueError) as err:
+            if attempt == max_repairs:
+                raise
+            current = repair_fn(str(err))</code></pre>
+
+      <h2 id="s5">5. Handling arrays, nesting &amp; reference/recursion limits</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.5</span> Real provider grammar limits (OpenAI strict mode)</h3>
+        <p>Constrained decoding compiles schemas into finite grammars, which impose concrete boundaries:</p>
+        <ul>
+          <li><strong>Nesting depth:</strong> OpenAI strict schemas allow up to <strong>5 levels of nesting</strong>; keep extraction schemas flat (1–2 levels) for higher accuracy and lower latency.</li>
+          <li><strong>Properties &amp; enums:</strong> up to 5,000 total properties and 1,000 enum values per property (large enums &gt;250 values cap combined string length at 15,000 chars).</li>
+          <li><strong>No direct recursion:</strong> self-referencing tree schemas fail compilation; flatten trees into an array of nodes with <code>parent_id</code> references.</li>
+          <li><strong>Unsupported JSON Schema keywords in strict mode:</strong> keywords like <code>minLength</code>, <code>maxLength</code>, <code>pattern</code>, <code>format</code>, <code>minimum</code>, <code>maximum</code>, and <code>minItems</code> are not enforced by OpenAI's grammar engine—validate them in Pydantic post-hoc!</li>
+          <li><strong>Grammar cache cold-start:</strong> keep schemas static; generating per-request schemas bypasses provider grammar caching and adds latency.</li>
+        </ul>
+      </div>
+
+      <h2 id="s6">6. Streaming partial-JSON decoding &amp; incremental parsing</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.6</span> Progressive UI vs. transactional safety</h3>
+        <p>While streaming JSON, intermediate chunks are incomplete (e.g., <code>{"intent": "bill</code>). Use a tolerant incremental parser (such as Rust-backed <code>jiter</code> in partial mode or <code>partial-json-parser</code>) strictly to render progressive UI fields. Never execute database writes or tool calls until the stream finishes with <code>finish_reason == "stop"</code> and full Pydantic validation passes.</p>
+      </div>
+
+      <h2 id="s7">7. Common failures: truncation, trailing commas &amp; schema drift</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.7</span> Diagnosing production schema breakages</h3>
+        <table>
+          <thead><tr><th>Failure mode</th><th>Root cause</th><th>Fix</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Truncated JSON</strong></td><td><code>max_output_tokens</code> (or reasoning tokens!) exhausted mid-object.</td><td>Check <code>finish_reason == "length"</code>; increase budget or split extraction.</td></tr>
+            <tr><td><strong>Trailing commas / fences</strong></td><td>Non-strict model or fallback model ignores prompt hints.</td><td>Enable native strict mode; keep fence-stripper + 1 repair retry for fallbacks.</td></tr>
+            <tr><td><strong>Schema drift</strong></td><td>Upstream schema changed without versioning downstream consumers.</td><td>Tag outputs with <code>schema_version</code>; test additive changes on golden logs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="s8">8. Eval against golden schemas &amp; field-level accuracy</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.8</span> Valid JSON &ne; accurate answer</h3>
+        <p>Track two separate metrics on a labeled golden set: (1) <strong>Syntactic Compliance Rate</strong> (% passing JSON + Pydantic validation without repair) and (2) <strong>Field-Level Semantic Accuracy</strong> (exact match on enums/booleans, null-abstention precision so missing fields stay <code>null</code> rather than hallucinated, and semantic similarity on text fields).</p>
+      </div>
+
+      <div class="callout blue">
+        <strong>Try it in Colab:</strong> Notebook 1 puts <code>evidence_summary</code> before classification enums, strips markdown fences, tests invalid enum errors, and runs a bounded repair loop.
+      </div>
+      <div class="btn-row">
+        <a class="colab-btn" href="colabs/01_llm_api_prompts_structured.ipynb" download>Download Notebook 1</a>
+        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
+      </div>
+
+      <h2>Interview questions</h2>
+      <h3>Company-reported questions (public sources)</h3>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports. Primary compilation: <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">AI engineering interview questions by company</a>.</div>
+
+      <details class="qa">
+        <summary>1. LangChain StructuredOutputParser works in dev but fails in prod with fences, extra prose, and renamed keys. How do you fix it?<span class="qmeta">Reported at TCS · technical round 1</span></summary>
+        <div class="answer"><p>Prompt-based parsers do not constrain decoding. Switch to native strict structured outputs (OpenAI <code>responses.parse</code>, Anthropic <code>output_config.format</code>, Gemini <code>response_schema</code>), validate with Pydantic at the boundary, add a 1-step repair fallback, and alert on schema failures.</p></div>
+      </details>
+      <details class="qa">
+        <summary>2. How do you guarantee an on-device model emits valid, schema-conforming tool calls?<span class="qmeta">Reported at Apple</span></summary>
+        <div class="answer"><p>Compile the JSON Schema into an FSM/CFG logit mask (via <code>Outlines</code> / <code>llguidance</code> / <code>xgrammar</code>) during decoding, keep schemas flat and static so the compiled grammar caches cleanly, validate in host code, and guard against <code>max_output_tokens</code> truncation.</p></div>
+      </details>
+      <details class="qa">
+        <summary>3. What is the difference between structured output and function calling?<span class="qmeta">Reported at Mistral AI / Apple</span></summary>
+        <div class="answer"><p>Structured output constrains the shape of the final reply for data extraction/UI. Function calling is a control-flow request to execute external tools and return observations in a loop.</p></div>
+      </details>
+
+      <h3>General interview questions</h3>
+      <details class="qa">
+        <summary>1. Why can strict JSON constraints hurt reasoning accuracy, and how do you avoid it?</summary>
+        <div class="answer"><p>Immediate rigid keys prevent natural intermediate reasoning tokens. Place an unconstrained <code>evidence_summary</code>/<code>reasoning</code> string field first in the schema, or use a two-step Think &rarr; Extract architecture.</p></div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Constrained decoding:</strong> CFG/FSM logit masking guarantees syntax; Pydantic enforces constraints like <code>min_length</code>.</li>
+          <li><strong>Strict limits:</strong> <code>additionalProperties: false</code>, all keys in <code>required</code>, max 5 nesting levels, no direct recursion.</li>
+          <li><strong>Reasoning order:</strong> put scratchpad/evidence field <em>before</em> classification enums.</li>
+          <li><strong>Eval:</strong> measure syntactic pass rate AND field-level semantic accuracy separately.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> relying on prompt parsers in production, recursive schemas in strict mode, ignoring <code>finish_reason == "length"</code> truncation, and treating valid JSON as proof of factual accuracy.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.2 · 1.2.3 Structured outputs &amp; JSON schema validation</footer>
+  <script src="nav.js"></script>
+</body>
+</html>

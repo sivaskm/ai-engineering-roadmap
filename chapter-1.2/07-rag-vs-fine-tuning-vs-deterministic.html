@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.2.7 RAG vs Fine-Tuning vs Deterministic Logic | LLM Fundamentals</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="07">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html">Roadmap app</a><span>/</span><a href="index.html">Chapter 1.2</a><span>/</span><span>1.2.7</span></nav>
+    <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>RAG vs fine-tuning vs deterministic logic</h1>
+      <p class="lede">This is the core architecture judgment question in senior AI interviews. Pick the simplest reliable tier across Deterministic Code, Long-Context / Prompting, RAG, and Fine-Tuning—and know how hybrid systems combine them.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+        <span class="badge">7 syllabus subtopics</span>
+        <span class="badge">Notebook 4</span>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Use deterministic rules/code for math, permissions, and exact workflows; prompting/long-context caching for small static knowledge; RAG for fresh, private, cited, or ACL-scoped knowledge; and fine-tuning (LoRA/SFT/distillation) only for stable format, behavior, or high-volume cost cuts after a measured baseline.”
+      </div>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage — jump to any subtopic</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Decision framework</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Cost, latency &amp; data tradeoffs</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>RAG + tuned embeddings/rerankers</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Deterministic guardrails</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Cutoff, freshness &amp; cadence</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Hybrid RAG + fine-tuning</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Rules engine / classifier vs LLM</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Retrieve vs. fine-tune vs. hardcode decision framework</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.1</span> 4-tier architecture ladder</h3>
+        <table>
+          <thead><tr><th>Tier</th><th>Choose when</th><th>Avoid when</th></tr></thead>
+          <tbody>
+            <tr><td><strong>1. Deterministic Code</strong></td><td>Exact arithmetic, tax/refund limits, regex/schema validation, RBAC permissions, state machines.</td><td>Unstructured natural language ambiguity.</td></tr>
+            <tr><td><strong>2. Prompting / Long-Context (CAG)</strong></td><td>Small static corpus (&lt;80K tokens) with uniform permissions, especially paired with 90% prefix caching.</td><td>Corpus changes hourly or needs row-level ACLs.</td></tr>
+            <tr><td><strong>3. RAG</strong></td><td>Large/dynamic/private knowledge, mandatory citations, per-user ACLs, right-to-be-forgotten deletion.</td><td>Task fails on style/DSL syntax rather than missing facts.</td></tr>
+            <tr><td><strong>4. Fine-Tuning (SFT/LoRA/Distill)</strong></td><td>Consistent format/tone/DSL behavior, or distilling a 3K-token frontier prompt into a cheap small model at high volume.</td><td>Teaching changing facts (weights go stale!) or before building a prompt+RAG baseline.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-label"><span>Python · 4-tier decision selector</span><span>1.2.7</span></div>
+      <pre><code>def recommend_approach(req: dict) -> str:
+    if req.get("exact_math_or_policy_guard"):
+        return "deterministic_code"
+    if req.get("corpus_tokens", 0) <= 80_000 and req.get("static") and not req.get("row_acls"):
+        return "long_context_prefix_cache"
+    if req.get("needs_fresh_private_facts") or req.get("needs_citations") or req.get("row_acls"):
+        return "RAG"
+    if req.get("baseline_measured") and req.get("labeled_examples", 0) >= 500:
+        if req.get("high_volume_distillation") or req.get("stable_style_or_dsl_gap"):
+            return "fine_tuning_or_distillation"
+    return "prompting_few_shot_baseline"</code></pre>
+
+      <h2 id="s2">2. Cost, latency &amp; data trade-offs</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.2</span> Unit economics &amp; breakeven</h3>
+        <ul>
+          <li><strong>Deterministic code:</strong> near-zero runtime cost, &lt;1ms, 0 labeled training rows.</li>
+          <li><strong>Prompting + prefix cache:</strong> zero training cost, fast iteration; pays per-token at inference.</li>
+          <li><strong>RAG:</strong> medium ingestion/eval engineering + ~100–300ms retrieval/rerank overhead per query.</li>
+          <li><strong>Fine-tuning / distillation:</strong> high upfront cost (curating 500–5,000+ clean train/val/test pairs without split leakage, training, evals, hosting). Pays back at millions of requests/month by shrinking a 3,000-token few-shot prompt to 200 tokens on a small tuned model.</li>
+        </ul>
+      </div>
+
+      <h2 id="s3">3. Combining RAG with fine-tuned embeddings &amp; rerankers</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.3</span> Tune retrieval before tuning the generator</h3>
+        <p>When enterprise RAG misses domain acronyms, legal clauses, or product SKUs, fine-tuning a bi-encoder <strong>embedding model</strong> or cross-encoder <strong>reranker</strong> on domain <code>(query, relevant_chunk, hard_negative)</code> triples often boosts end-to-end accuracy far more—and more safely—than fine-tuning the generator LLM, while keeping citations and ACLs intact.</p>
+      </div>
+
+      <h2 id="s4">4. Deterministic pre/post-processing &amp; guardrails</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.4</span> Code wraps the probabilistic core</h3>
+        <ul>
+          <li><strong>Pre-processing:</strong> MIME/size checks, PII redaction, tenant ACL injection, deterministic routing (regex/keyword fast-paths).</li>
+          <li><strong>Post-processing:</strong> Pydantic schema validation, citation ID verification against actually retrieved chunks, dollar/refund threshold guards (e.g., auto-approve &le; $200, escalate &gt; $200), and arithmetic verification in Python.</li>
+        </ul>
+      </div>
+
+      <h2 id="s5">5. Knowledge cutoff, freshness &amp; update cadence</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.5</span> Why weights cannot keep up with live business state</h3>
+        <p>Pre-trained weights freeze at a training cutoff; fine-tuned weights freeze on training day. Any knowledge that updates daily/hourly (inventory, pricing, policies, user tickets) or must be deleted immediately for GDPR/compliance belongs in <strong>RAG or deterministic database/tool lookups</strong>, never baked into weights.</p>
+      </div>
+
+      <h2 id="s6">6. Hybrid architectures: retrieval + task-specific fine-tuning</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.6</span> Best of both worlds</h3>
+        <p>Production systems routinely pair <strong>RAG for grounded facts + citations + ACLs</strong> with a <strong>small LoRA-tuned / distilled generator</strong> trained on golden examples to follow compact JSON/DSL schemas, refuse cleanly when evidence is absent, and hit tight latency SLOs.</p>
+      </div>
+
+      <h2 id="s7">7. When a rules engine or classifier beats an LLM</h2>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.7</span> Knowing when NOT to call a generative LLM</h3>
+        <p>Use a traditional rules engine, SQL lookup, or lightweight supervised classifier (e.g., logistic regression / DeBERTa / FastText, &lt;5ms on CPU) instead of a generative LLM when: (1) labels are closed and well-defined (spam, language detection, toxic regex), (2) strict determinism/auditability is legally required (loan eligibility math, access control), or (3) sub-10ms latency at millions of QPS makes generative decode cost-prohibitive.</p>
+      </div>
+
+      <div class="callout blue">
+        <strong>Try it in Colab:</strong> Notebook 4 runs the 4-tier selector, tests an ACL-filtered extractive RAG helper with abstention, computes prompt-vs-distillation breakeven volume, and audits JSONL splits for leakage.
+      </div>
+      <div class="btn-row">
+        <a class="colab-btn" href="colabs/04_rag_vs_finetuning_vs_deterministic.ipynb" download>Download Notebook 4</a>
+        <a class="colab-btn secondary" href="https://colab.research.google.com/" target="_blank" rel="noopener">Open Google Colab</a>
+      </div>
+
+      <h2>Interview questions</h2>
+      <h3>Company-reported questions (public sources)</h3>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports and candidate reports. Primary compilation: <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">AI engineering interview questions by company</a>.</div>
+
+      <details class="qa">
+        <summary>1. Prompting, RAG or fine-tuning: give me your decision framework with cost and latency attached.<span class="qmeta">Reported at OpenAI / Mistral / Cohere / Microsoft / Databricks / Glean</span></summary>
+        <div class="answer"><p>Ladder from Deterministic (&lt;1ms, $0 inference) &rarr; Long-Context + Prefix Cache (zero retrieval infra, 90% cache read discount) &rarr; RAG (+100–300ms retrieval/rerank, real-time freshness, citations, ACLs) &rarr; Fine-Tuning/Distillation (high upfront data/eval cost, cuts prompt length and latency at millions of requests).</p></div>
+      </details>
+      <details class="qa">
+        <summary>2. When would you fine-tune instead of RAG/prompting—and LoRA vs. full fine-tuning?<span class="qmeta">Reported at Databricks</span></summary>
+        <div class="answer"><p>Fine-tune for stable style/format/DSL or distillation after a prompt+RAG baseline fails to hit quality/cost targets. Use LoRA/QLoRA for multi-adapter serving and limited GPU/data; reserve full fine-tuning for deep capability shifts at huge data scale.</p></div>
+      </details>
+      <details class="qa">
+        <summary>3. Why is RAG right for enterprise assistants instead of fine-tuning on company data? Where does RAG break?<span class="qmeta">Reported at Glean</span></summary>
+        <div class="answer"><p>Document ACLs, freshness, and deletion compliance require RAG. RAG breaks on multi-hop synthesis, complex tables, and bad chunking—solved via hybrid search, reranking, contextual retrieval, and multi-step search.</p></div>
+      </details>
+      <details class="qa">
+        <summary>4. A refund over $200 must never be auto-approved. Where is the line between prompting and code?<span class="qmeta">Reported at Sierra</span></summary>
+        <div class="answer"><p>All financial thresholds, permissions, and irreversible state changes live in deterministic backend code; the LLM only classifies, drafts, and proposes tool calls.</p></div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Code / rules / small classifiers:</strong> math, RBAC, closed-label high-QPS routing.</li>
+          <li><strong>RAG + tuned retriever:</strong> fresh/private/ACL-filtered knowledge with citations.</li>
+          <li><strong>Fine-tuning / distillation:</strong> stable format/behavior or high-volume cost cuts <em>after</em> baseline evals.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> fine-tuning to store changing facts (leaks ACLs and goes stale), ignoring a $0.0001 deterministic classifier when an LLM isn't needed, and skipping train/val/test leakage checks.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.2 · 1.2.7 RAG vs fine-tuning vs deterministic logic</footer>
+  <script src="nav.js"></script>
+</body>
+</html>
