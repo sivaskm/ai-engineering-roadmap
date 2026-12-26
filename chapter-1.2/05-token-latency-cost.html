@@ -60,17 +60,7 @@
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · full unit-economics estimator</span><span>1.2.5</span></div>
-      <pre><code>def estimate_cost_usd(
-    uncached_in: int, cached_in: int, visible_out: int, reasoning_out: int,
-    *, in_per_1m: float, out_per_1m: float, cache_discount: float = 0.90, batch_discount: float = 0.0,
-) -> float:
-    in_cost = uncached_in * in_per_1m + cached_in * in_per_1m * (1.0 - cache_discount)
-    out_cost = (visible_out + reasoning_out) * out_per_1m
-    return ((in_cost + out_cost) / 1_000_000) * (1.0 - batch_discount)
-
-print(f"Sync:  ${estimate_cost_usd(500, 4000, 250, 800, in_per_1m=2.50, out_per_1m=10.00):.6f}")
-print(f"Batch: ${estimate_cost_usd(500, 4000, 250, 800, in_per_1m=2.50, out_per_1m=10.00, batch_discount=0.50):.6f}")</code></pre>
+      <p class="micro-snippet">Cost mental model — uncached input + discounted cached input + visible output + reasoning output, priced per 1M tokens.</p>
 
       <h2 id="s3">3. Time-to-first-token (TTFT) vs. tokens/sec &amp; latency budgets</h2>
       <div class="subtopic-card">

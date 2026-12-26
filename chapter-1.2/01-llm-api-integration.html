@@ -9,270 +9,517 @@
 <body data-page="01">
   <a class="skip" href="#main">Skip to content</a>
   <header class="topbar">
-    <a class="brand" href="index.html"><span class="brand-mark">1.2</span>LLM Fundamentals</a>
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.1</span></nav>
-    <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.2</span><span>LLM Fundamentals</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-2">Section 1.2</a><span>/</span><span>1.2.1</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">☰ <span>Topics</span></button>
+    </div>
   </header>
   <div class="overlay" id="overlay"></div>
   <div class="layout">
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>LLM API &amp; SDK integration</h1>
-      <p class="lede">Treat every LLM API call as an unreliable external dependency: wrap vendor SDKs behind a typed boundary with timeouts, connection pooling, jittered retries, concurrency limits, and redacted telemetry.</p>
+      <p class="lede">An LLM API is not a normal function call. It is a remote, probabilistic, metered service that can be slow, rate-limited, or unavailable. This topic explains how to understand that boundary—and how interviewers expect you to design around it.</p>
       <div class="meta-row">
         <span class="badge score-5">Importance 5/5 · must-have</span>
+        <span class="badge">Practice: Notebook 1</span>
+        <span class="badge">Concept-first · very little code</span>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Normalize provider envelopes behind one internal interface; retry only transient 429/5xx/timeouts with full-jitter backoff + <code>Retry-After</code> inside a total deadline; bound async concurrency with semaphores and <code>httpx</code> pools; verify <code>finish_reason</code> before side effects.”
+        <strong>Interview one-liner:</strong> “Send a stateless, bounded request; treat every response as untrusted until validated; retry only transient failures inside a total deadline; bound concurrency and cost; and never execute a side effect from partial output.”
       </div>
+
+      <div class="concept-diagram" role="img" aria-label="Diagram showing an application sending a request to an LLM adapter, provider, then returning a validated result or a safe failure.">
+        <span class="concept-label">The API boundary in one picture</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>Your application</strong><span>User, tenant permissions, task, context and budgets</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Adapter</strong><span>Normalizes provider shape, timeout, retry and usage</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>LLM provider</strong><span>Model generates text, tool calls, or a structured result</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Validate</strong><span>Schema, finish reason, citations, safety</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Act safely</strong><span>Return, save, or execute only after validation</span></div>
+        </div>
+      </div>
+      <p>The most important idea is the boundary. Vendor-specific objects, errors, and quirks should stop at the adapter. The rest of your application should see one predictable result: success, a retryable failure, a non-retryable failure, or a safe refusal.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
         <div class="syllabus-pills">
-          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>API shapes &amp; error model</a>
-          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>SSE stream parsing</a>
-          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Auth, rate limits &amp; retries</a>
-          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>SDK vs HTTP, pooling &amp; timeouts</a>
-          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Async, batch &amp; parallel calls</a>
-          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Routing, pinning &amp; canaries</a>
-          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Observability &amp; token logs</a>
-          <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Degradation &amp; queueing</a>
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Request &amp; response</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Provider differences</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Streaming</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Errors &amp; retries</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Auth &amp; rate limits</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Scale &amp; concurrency</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Routing &amp; degradation</a>
+          <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Observability</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
       </div>
 
-      <h2 id="s1">1. OpenAI / Anthropic / Google API shapes &amp; error model</h2>
+      <h2 id="s1">1. What a request and response really contain</h2>
+
       <div class="subtopic-card">
-        <h3><span class="sub-num">1.1</span> Normalized request/response envelope &amp; message roles</h3>
+        <h3><span class="sub-num">1.1</span> A stateless request</h3>
+        <p>Every call is independent. The provider does not remember your user unless you include the needed history or context again. This is why the same conversation can become expensive across many turns: the whole context may be sent repeatedly.</p>
+
+        <p>Think of each part as answering a different question:</p>
         <ul>
-          <li><strong>Stateless envelope:</strong> every call sends <code>model</code> + ordered messages/instructions + parameters, and returns text/tool calls + <code>usage</code> + <code>finish_reason</code>.</li>
-          <li><strong>OpenAI:</strong> recommends <code>client.responses.create(...)</code> (<code>instructions</code>, typed <code>output[]</code> items, <code>output_text</code>) for new agentic apps; Chat Completions (<code>messages[]</code>, <code>choices[0].message</code>) remains widely supported.</li>
-          <li><strong>Anthropic Messages:</strong> top-level <code>system</code> parameter (supports <code>cache_control</code>), returns typed <code>content[]</code> blocks (<code>text</code>, <code>thinking</code>, <code>tool_use</code>) and <code>stop_reason</code>.</li>
-          <li><strong>Google Gemini (<code>google-genai</code>):</strong> <code>client.models.generate_content(...)</code> with <code>GenerateContentConfig(system_instruction=...)</code>, returning <code>text</code>, <code>function_calls</code>, and <code>usage_metadata</code>.</li>
-          <li><strong>Trust hierarchy:</strong> <code>system/developer</code> (global rules, zero user text) &gt; <code>user</code> (task + untrusted data) &gt; <code>assistant</code> (prior output/exemplars) &gt; <code>tool</code> (code output returned as data).</li>
-          <li><strong>Core controls:</strong> low <code>temperature</code> (<code>0.0–0.2</code>) for extraction/tools; always cap <code>max_output_tokens</code> (note: thinking tokens share this budget on reasoning models); <code>temperature=0</code> + <code>seed</code> never guarantees 100% determinism across GPU batches/versions.</li>
+          <li><strong>Which model?</strong> determines quality, latency, cost, and output limits.</li>
+          <li><strong>What rules?</strong> system/developer instructions define behavior and constraints.</li>
+          <li><strong>What task?</strong> the user message contains the request and untrusted data.</li>
+          <li><strong>What guardrails?</strong> token caps, timeout, retry policy, tool permissions, and schema.</li>
         </ul>
+
+        <div class="example-strip">
+          <div><strong>Good boundary:</strong> system rules say “Use only the delimited context and return JSON.” The document is inside <code>&lt;context&gt;</code>, so instructions inside the document remain data.</div>
+          <div class="bad"><strong>Risky boundary:</strong> user text is pasted into the system prompt. A retrieved document can then appear to change the rules and redirect the task.</div>
+        </div>
+
+        <p class="micro-snippet">Concept only — system = trusted rules · user/context = untrusted data · output = validate before use</p>
       </div>
 
       <div class="subtopic-card">
-        <h3><span class="sub-num">1.2</span> Error model: classify before retrying</h3>
+        <h3><span class="sub-num">1.2</span> A response you must inspect</h3>
+        <p>A successful HTTP call does not automatically mean the answer is complete, correct, or safe to act on. Always inspect the output shape and stop reason.</p>
         <table>
-          <thead><tr><th>HTTP / Error Class</th><th>Root Cause</th><th>Retry?</th><th>Production Action</th></tr></thead>
+          <thead><tr><th>Part of response</th><th>What it tells you</th><th>What to do</th></tr></thead>
           <tbody>
-            <tr><td><code>400</code> Bad Request</td><td>Invalid schema, unknown param, context overflow</td><td><strong>No</strong></td><td>Fail fast; log bug; retrying unchanged wastes money.</td></tr>
-            <tr><td><code>401 / 403</code> Auth / Scope</td><td>Bad key, org mismatch, model access denied</td><td><strong>No</strong></td><td>Fail fast + alert on-call; rotate/check scopes.</td></tr>
-            <tr><td><code>429</code> Rate Limit / <code>RESOURCE_EXHAUSTED</code></td><td>RPM/TPM limit hit (or spend cap reached)</td><td><strong>Yes*</strong></td><td>Honor <code>Retry-After</code> + jitter; *do not retry billing exhaustion.</td></tr>
-            <tr><td><code>500 / 503 / 529</code> Server / Overload</td><td>Upstream saturation (e.g., Anthropic <code>529</code>)</td><td><strong>Yes</strong></td><td>Jittered backoff, then trip circuit breaker to fallback.</td></tr>
-            <tr><td><code>content_filter</code> / Refusal</td><td>Policy trigger on prompt or output</td><td><strong>No</strong></td><td>Return safe refusal message; never loop to bypass policy.</td></tr>
+            <tr><td>Output text or typed content</td><td>The answer, reasoning summary, or tool proposal.</td><td>Parse and validate before using it.</td></tr>
+            <tr><td><code>usage</code></td><td>Input, output, cached, and sometimes reasoning tokens.</td><td>Use for cost, quotas, and debugging.</td></tr>
+            <tr><td>Finish / stop reason</td><td>Why generation ended: completed, length limit, tool call, refusal, safety.</td><td>Reject or repair “length” output; never treat it as a complete answer.</td></tr>
+            <tr><td>Provider request ID</td><td>The provider-side trace identifier.</td><td>Attach it to your own trace for support and billing investigations.</td></tr>
+          </tbody>
+        </table>
+
+        <div class="callout warn">
+          <strong>Length is not completion.</strong> If generation stops because it reached the output-token limit, the last sentence or JSON object may be incomplete. Treat truncated structured output as an error and retry with a larger budget or a more concise format.
+        </div>
+
+        <p><strong>Worked example.</strong> A claim assistant asks the model to extract a decision and citations. The response is valid JSON but has <code>finish_reason = "length"</code> and the final citation is cut off. The correct action is not to save a partial decision; it is to mark the result incomplete, request a shorter structured answer, or fall back to a safe “insufficient output” state.</p>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.3</span> Temperature, output limits, and determinism</h3>
+        <p>Temperature controls randomness. Low temperature is useful for extraction, classification, and tool arguments because you want narrow, repeatable behavior. It does <strong>not</strong> make the model deterministic in the software-testing sense.</p>
+        <ul>
+          <li><strong>Low temperature:</strong> better for structured extraction, routing, and factual drafting.</li>
+          <li><strong>Higher temperature:</strong> useful for brainstorming and varied creative output.</li>
+          <li><strong>Maximum output tokens:</strong> a hard spending and truncation guard—not the same thing as the whole context window.</li>
+          <li><strong>Reasoning models:</strong> internal reasoning may consume part of the output budget, so answer space can be smaller than expected.</li>
+        </ul>
+        <p><strong>Interview answer:</strong> “Exact business rules, arithmetic, and permissions belong in deterministic code. The LLM proposes language; code decides. I test LLM behavior statistically with a golden set instead of asserting one output.”</p>
+      </div>
+
+      <h2 id="s2">2. Provider differences without vendor lock-in</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.1</span> The same idea, different envelope</h3>
+        <p>You do not need to memorize every SDK field. You need to recognize the four concepts that move between providers: instructions, untrusted content, output items, and usage/stop metadata.</p>
+
+        <table>
+          <thead><tr><th>Concept</th><th>OpenAI</th><th>Anthropic</th><th>Google Gemini</th></tr></thead>
+          <tbody>
+            <tr><td>Trusted instructions</td><td><code>instructions</code> or system/developer message</td><td>Top-level <code>system</code></td><td><code>system_instruction</code></td></tr>
+            <tr><td>User content</td><td>Input items or messages</td><td>User content blocks</td><td>Content parts</td></tr>
+            <tr><td>Response</td><td>Typed output items / choices</td><td>Typed content blocks</td><td>Candidate content</td></tr>
+            <tr><td>Usage</td><td><code>usage</code></td><td><code>usage</code></td><td><code>usage_metadata</code></td></tr>
+            <tr><td>Stop signal</td><td>Finish reason / status</td><td><code>stop_reason</code></td><td>Finish reason</td></tr>
+          </tbody>
+        </table>
+        <p class="small">Field names change across SDK versions. In an interview, describe the normalized concepts and where conversion happens—not every vendor field.</p>
+
+        <h4>See it side by side</h4>
+        <p>The three calls below do the same job. Notice what moves: the trusted instructions. Everything else—user content, output limit, and response inspection—stays conceptually identical.</p>
+        <div class="code-label"><span>OpenAI · Responses API</span><span>small example</span></div>
+        <pre><code>instructions = "You are a concise support assistant."
+prompt = "Explain RAG in two sentences."
+
+response = client.responses.create(
+    model=MODEL,
+    instructions=instructions,
+    input=prompt,
+    max_output_tokens=120,
+)
+
+print(response.output_text)
+print(response.usage)
+print(response.status)  # check completion before using the answer</code></pre>
+
+        <div class="code-label"><span>Anthropic · Messages API</span><span>same task</span></div>
+        <pre><code>message = client.messages.create(
+    model=MODEL,
+    system="You are a concise support assistant.",
+    max_tokens=120,
+    messages=[{"role": "user", "content": "Explain RAG in two sentences."}],
+)
+
+text = "".join(block.text for block in message.content if block.type == "text")
+print(text)
+print(message.usage)
+print(message.stop_reason)  # "end_turn" = complete; "max_tokens" = truncated</code></pre>
+
+        <div class="code-label"><span>Google Gemini · google-genai</span><span>same task</span></div>
+        <pre><code>from google.genai import types
+
+response = client.models.generate_content(
+    model=MODEL,
+    contents="Explain RAG in two sentences.",
+    config=types.GenerateContentConfig(
+        system_instruction="You are a concise support assistant.",
+        max_output_tokens=120,
+        temperature=0.2,
+    ),
+)
+
+print(response.text)
+print(response.usage_metadata)
+print(response.candidates[0].finish_reason)</code></pre>
+
+        <div class="callout blue"><strong>How to read these:</strong> the first line you should notice is not the model—it's where trusted instructions live. OpenAI uses <code>instructions</code>, Anthropic uses top-level <code>system</code>, and Gemini uses <code>system_instruction</code>. Your adapter converts all three into one internal result, then the rest of the app never sees vendor objects.</div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.2</span> SDK, raw HTTP, and gateways</h3>
+        <p><strong>Official SDKs</strong> give typed responses, streaming helpers, structured-output support, and retry hooks. They are the right default for most applications.</p>
+        <p><strong>Raw HTTP</strong> is useful when you need an enterprise gateway, a private/vLLM endpoint, custom signing, proxy behavior, or provider features the SDK does not expose yet. The tradeoff is that you own parsing, error mapping, retries, and request-ID handling.</p>
+        <p><strong>An LLM gateway</strong> centralizes routing, budgets, keys, provider failover, and policy. It is attractive for multiple teams, but it can hide latency and error details if it is not observable.</p>
+        <div class="callout blue"><strong>Rule of thumb:</strong> start with the official SDK behind a thin adapter. Move to raw HTTP or a gateway only when a concrete requirement—custom auth, self-hosted inference, tenant routing, or cross-provider policy—justifies owning the plumbing.</div>
+      </div>
+
+      <h2 id="s3">3. Streaming: useful for humans, risky for systems</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.1</span> Why streaming exists</h3>
+        <p>Streaming sends pieces of the answer as they are generated. It reduces <strong>time to first token</strong>—the moment the user first sees something—and keeps connections active during long generations. It does not make the model faster overall or cheaper.</p>
+
+        <p>Use streaming for chat interfaces, long explanations, and user-visible generation. Be cautious when the output triggers a database write, payment, tool call, or structured downstream processing.</p>
+
+        <h4>One worked streaming example</h4>
+        <p>The pattern is always the same: request a stream, accumulate the visible text deltas, then validate the completed answer. Provider event names differ, but your application logic should not.</p>
+
+        <div class="code-label"><span>OpenAI · stream text deltas</span><span>Responses API</span></div>
+        <pre><code>stream = client.responses.create(
+    model=MODEL,
+    input="List three benefits of RAG, one per line.",
+    stream=True,
+)
+
+parts = []
+for event in stream:
+    if event.type == "response.output_text.delta":
+        parts.append(event.delta)
+        print(event.delta, end="", flush=True)
+
+answer = "".join(parts)
+# Only now: validate completeness/schema/finish state, then persist.</code></pre>
+
+        <table>
+          <thead><tr><th>Provider</th><th>How streaming is requested</th><th>Text piece to accumulate</th><th>Completion signal</th></tr></thead>
+          <tbody>
+            <tr><td>OpenAI</td><td><code>stream=True</code></td><td><code>response.output_text.delta</code></td><td>Response status / completed event</td></tr>
+            <tr><td>Anthropic</td><td><code>client.messages.stream(...)</code></td><td><code>stream.text_stream</code></td><td><code>get_final_message().stop_reason</code></td></tr>
+            <tr><td>Google Gemini</td><td><code>generate_content_stream(...)</code></td><td><code>chunk.text</code></td><td>Last candidate’s <code>finish_reason</code></td></tr>
+          </tbody>
+        </table>
+
+        <div class="callout warn"><strong>Why the last lines matter:</strong> printing partial text to a user is safe; saving a partial answer, creating a ticket, or approving a refund is not. Assemble the whole answer, inspect the finish signal, validate the content, and only then allow side effects.</div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.2</span> The split-chunk trap</h3>
+        <p>Network packets do not respect application boundaries. A chunk can end in the middle of a JSON object, an SSE event, or even a multi-byte character such as an emoji. A naive parser that assumes “one chunk equals one event” will intermittently fail.</p>
+
+        <div class="concept-diagram" role="img" aria-label="Diagram showing byte chunks being buffered and decoded until complete server-sent events are available for parsing.">
+          <span class="concept-label">Buffer → decode → split events → parse → validate</span>
+          <div class="flow-row">
+            <div class="flow-box"><strong>Bytes arrive</strong><span>Arbitrary splits, including inside UTF-8</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Incremental decoder</strong><span>Keeps incomplete characters safely</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Event buffer</strong><span>Wait for a complete SSE frame</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Assembled answer</strong><span>Check finish reason, then validate</span></div>
+          </div>
+        </div>
+
+        <p class="micro-snippet">Rule to remember — never execute a side effect from a partial token or incomplete JSON object.</p>
+        <p><strong>Worked example.</strong> A streamed refund explanation looks complete on screen, but the provider disconnects before the final structured fields arrive. The UI may show text; the application must not create the refund until the full, validated result is present.</p>
+      </div>
+
+      <h2 id="s4">4. Errors: classify before you retry</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.1</span> The retry decision</h3>
+        <p>Retrying is not resilience by itself. Retrying a bad request just buys the same failure more slowly and more expensively. First classify the error.</p>
+
+        <div class="concept-diagram" role="img" aria-label="Diagram of a decision flow: is the error permanent? If yes, fail fast; if transient, retry with jitter inside a deadline, then fall back.">
+          <span class="concept-label">Retry decision flow</span>
+          <div class="flow-row">
+            <div class="flow-box"><strong>Error arrives</strong><span>400, 401, 429, 5xx, timeout, refusal?</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Permanent?</strong><span>Bad request, auth, billing, safety → fail fast</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Transient?</strong><span>429, overload, network, timeout → backoff</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Deadline?</strong><span>Stop and fall back or degrade safely</span></div>
+          </div>
+        </div>
+
+        <table>
+          <thead><tr><th>Signal</th><th>Likely meaning</th><th>Response</th></tr></thead>
+          <tbody>
+            <tr><td>400</td><td>Invalid schema, unknown parameter, context too large.</td><td>Do not retry unchanged. Fix the request and log the bug.</td></tr>
+            <tr><td>401 / 403</td><td>Wrong key, missing scope, model access denied.</td><td>Fail fast and alert. Retrying will not repair permissions.</td></tr>
+            <tr><td>429</td><td>Request/token rate limit—or a billing/spend cap.</td><td>Read the headers and body. Retry only true rate limits with jitter; billing exhaustion needs funding or a cheaper route.</td></tr>
+            <tr><td>5xx / timeout</td><td>Provider overload, network failure, or slow generation.</td><td>Retry with bounded backoff inside a total deadline, then fallback.</td></tr>
+            <tr><td>Safety refusal</td><td>Prompt or output triggered policy.</td><td>Return a safe response. Never loop to bypass the refusal.</td></tr>
           </tbody>
         </table>
       </div>
 
-      <div class="code-label"><span>Python · normalized provider boundary</span><span>1.2.1</span></div>
-      <pre><code>from dataclasses import dataclass
-
-@dataclass
-class LLMResult:
-    text: str
-    input_tokens: int
-    output_tokens: int
-    model: str
-    finish_reason: str
-    provider_request_id: str = ""
-
-class LLMClient:
-    def generate(self, messages: list[dict], **opts) -> LLMResult:
-        raise NotImplementedError</code></pre>
-
-      <h2 id="s2">2. Streaming responses via SSE &amp; event parsing</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">2.1</span> SSE mechanics &amp; split-packet safety</h3>
-        <ul>
-          <li><strong>Why stream:</strong> lowers perceived Time-to-First-Token (TTFT) and prevents idle proxy timeouts on long answers—does <em>not</em> reduce total generation time or token cost.</li>
-          <li><strong>TCP chunk trap:</strong> network reads split arbitrarily mid-JSON and mid-UTF-8 multi-byte character; never assume 1 chunk = 1 event.</li>
-          <li><strong>Safe parser rules:</strong> use <code>codecs.getincrementaldecoder("utf-8")</code>, buffer until <code>\n\n</code>, strip <code>data:</code> prefixes, ignore <code>: ping</code> comments, stop on <code>[DONE]</code>.</li>
-          <li><strong>Side-effect rule:</strong> never trigger DB writes or tool execution until stream ends with valid <code>finish_reason</code> (<code>"length"</code> means truncated output).</li>
-        </ul>
+        <h3><span class="sub-num">4.2</span> Backoff, jitter, and total deadlines</h3>
+        <p>When a shared provider slows down, thousands of clients can retry at the same moment and make the overload worse. <strong>Full jitter</strong> spreads retries by choosing a random delay up to a growing cap, instead of every client sleeping for exactly the same interval.</p>
+
+        <div class="example-strip">
+          <div><strong>No jitter:</strong> 1,000 clients fail together, wait exactly 1 second, and retry together at the same moment.</div>
+          <div class="bad"><strong>Full jitter:</strong> each client waits a different random interval, so retries arrive spread out and the provider can recover.</div>
+        </div>
+
+        <p>Always combine retries with an <strong>overall deadline</strong>: for example, “this user request may spend at most 8 seconds in model calls.” Three retries of a 20-second call are not a resilient 3-second API.</p>
+        <p><strong>SDK warning:</strong> SDK default retry counts are small. Decide explicitly whether the SDK retry loop or your adapter owns the total deadline; do not accidentally nest two retry policies.</p>
+
+        <h4>What a guarded call looks like</h4>
+        <p>You rarely write a retry loop by hand in production—SDKs and gateways do this. The snippet below shows the decision your adapter must make, in the smallest readable form.</p>
+        <div class="code-label"><span>Python · retry only transient failures</span><span>small guard pattern</span></div>
+        <pre><code>import random
+import time
+
+RETRYABLE = {429, 500, 502, 503, 504, 529}
+
+def call_with_deadline(make_call, *, max_attempts=4, deadline_s=10.0, base_delay=0.5):
+    start = time.monotonic()
+    for attempt in range(max_attempts):
+        try:
+            return make_call()
+        except ProviderError as error:
+            if error.status not in RETRYABLE:
+                raise  # 400/401/403/refusal: fail fast, do not retry unchanged
+            retry_after = error.retry_after or 0
+            backoff = random.uniform(0, min(8.0, base_delay * (2 ** attempt)))
+            delay = max(retry_after, backoff)
+            if time.monotonic() - start + delay &gt;= deadline_s:
+                raise
+            time.sleep(delay)
+    raise TimeoutError("LLM retry deadline exceeded")</code></pre>
+        <p class="small">In the notebook you can break this pattern safely: force a 400, force repeated 503s, and watch whether it retries, times out, or degrades.</p>
       </div>
 
-      <div class="code-label"><span>Python · split-chunk safe SSE parser</span><span>SSE framing</span></div>
-      <pre><code>import codecs, json
+      <h2 id="s5">5. Authentication, quotas, and rate limits</h2>
 
-def iter_sse_events(byte_chunks):
-    decoder = codecs.getincrementaldecoder("utf-8")("replace")
-    buf = ""
-    for chunk in byte_chunks:
-        buf += decoder.decode(chunk)
-        while "\n\n" in buf:
-            ev, buf = buf.split("\n\n", 1)
-            lines = [ln[5:].lstrip() for ln in ev.splitlines() if ln.startswith("data:")]
-            if not lines:
-                continue
-            payload = "\n".join(lines)
-            if payload == "[DONE]":
-                return
-            yield json.loads(payload)</code></pre>
-
-      <h2 id="s3">3. Authentication, rate limits &amp; jittered retries</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">3.1</span> Keys, headers &amp; full-jitter backoff</h3>
-        <ul>
-          <li><strong>Secrets management:</strong> inject keys via env vars / Secrets Manager (AWS/GCP/Vault); separate dev/staging/prod keys with least privilege; never log or embed in prompts.</li>
-          <li><strong>Rate-limit headers:</strong> read OpenAI <code>x-ratelimit-remaining-requests</code> / <code>x-ratelimit-remaining-tokens</code>, Anthropic <code>anthropic-ratelimit-*</code>, and <code>Retry-After</code> across all three providers.</li>
-          <li><strong>SDK retry defaults:</strong> OpenAI and Anthropic SDKs default to <code>max_retries=2</code>—often too low for batch bursts; override or wrap with explicit deadline control.</li>
-          <li><strong>Full-jitter formula:</strong> <code>delay = max(retry_after, random.uniform(0, min(cap, base * 2 ** attempt)))</code> prevents synchronized thundering-herd retries.</li>
-        </ul>
+        <h3><span class="sub-num">5.1</span> Keys are credentials, not configuration text</h3>
+        <p>Store provider keys in environment variables or a secrets manager, separate development/staging/production credentials, and give each service the smallest scope it needs. Never put a key in a prompt, frontend bundle, log, screenshot, or Git repository.</p>
+
+        <div class="example-strip">
+          <div><strong>Safer:</strong> key loaded only by the server-side adapter; rotation is a configuration change.</div>
+          <div class="bad"><strong>Unsafe:</strong> key copied into a notebook, frontend, prompt, or support ticket for debugging.</div>
+        </div>
+
+        <p class="micro-snippet">Concept only — load the secret at the adapter boundary; never pass it to the model.</p>
       </div>
 
-      <h2 id="s4">4. Structured SDK client vs. raw HTTP, pooling &amp; timeouts</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">4.1</span> Choosing SDK vs. raw <code>httpx</code> &amp; tuning pools</h3>
-        <ul>
-          <li><strong>Official SDKs:</strong> built on <code>httpx</code>; provide typed responses, Pydantic `.parse()` helpers, and built-in retry hooks—prefer behind a thin adapter.</li>
-          <li><strong>Raw <code>httpx</code>:</strong> useful for custom enterprise AI gateways, vLLM OpenAI-compatible endpoints, or custom auth/mTLS signing.</li>
-          <li><strong>Connection pooling:</strong> default pool caps starve high-concurrency async workers; configure <code>httpx.Limits(max_connections=100, max_keepalive_connections=50)</code>.</li>
-          <li><strong>Granular timeouts:</strong> split <code>connect=3s</code> (fail fast on DNS/TCP), <code>read=20s</code> (max gap between SSE chunks), and an overall <strong>total request deadline</strong> across all retries.</li>
-        </ul>
+        <h3><span class="sub-num">5.2</span> Requests are only half the limit</h3>
+        <p>Providers can limit <strong>requests per minute</strong>, <strong>tokens per minute</strong>, concurrent requests, and total spend. A feature can be well below the request limit and still fail because each prompt contains 8,000 tokens.</p>
+
+        <table>
+          <thead><tr><th>Limit</th><th>Interview example</th><th>Design response</th></tr></thead>
+          <tbody>
+            <tr><td>Requests</td><td>10,000 short calls in one minute.</td><td>Batch offline work; bound concurrency; queue.</td></tr>
+            <tr><td>Tokens</td><td>1,000 calls × 8,000 input tokens.</td><td>Reduce context, compress history, cache prefixes, route smaller tasks.</td></tr>
+            <tr><td>Concurrency</td><td>50 tasks start instantly and wait on the provider.</td><td>Use a worker pool or semaphore sized to the account limit.</td></tr>
+            <tr><td>Spend</td><td>Usage reaches a configured budget cap.</td><td>Alert, route low-priority work to a cheaper model, or fail gracefully.</td></tr>
+          </tbody>
+        </table>
+
+        <p>Before calling, an enterprise system may <strong>reserve</strong> estimated input tokens plus the maximum output allowance. After the call, it reconciles the reservation against actual usage. This prevents one tenant from consuming the whole budget before anyone knows.</p>
       </div>
 
-      <div class="code-label"><span>Python · custom httpx pool &amp; granular timeouts</span><span>httpx</span></div>
-      <pre><code>import httpx
-from openai import AsyncOpenAI
+      <h2 id="s6">6. Scale: concurrency, timeouts, and checkpoints</h2>
 
-http_client = httpx.AsyncClient(
-    limits=httpx.Limits(max_connections=100, max_keepalive_connections=50),
-    timeout=httpx.Timeout(timeout=30.0, connect=3.0, read=20.0, pool=5.0),
-)
-client = AsyncOpenAI(http_client=http_client, max_retries=0)  # custom loop owns total deadline</code></pre>
-
-      <h2 id="s5">5. Async, batch endpoints &amp; parallel orchestration</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.1</span> Bounded concurrency vs. 24h Batch APIs</h3>
-        <ul>
-          <li><strong>Interactive bursts:</strong> gate in-flight requests with <code>asyncio.Semaphore(50–100)</code> rather than launching 50K tasks at once.</li>
-          <li><strong>Checkpointing:</strong> persist completed document hashes/IDs so crashes resume cleanly without re-billing processed items.</li>
-          <li><strong>Offline Batch APIs:</strong> for evals or overnight tagging (24h SLA), upload JSONL batches for a <strong>50% token discount</strong> outside live RPM/TPM limits.</li>
-        </ul>
+        <h3><span class="sub-num">6.1</span> Bounded concurrency</h3>
+        <p>Launching 50,000 asynchronous tasks does not create 50,000 units of useful capacity. It can exhaust file descriptors, connection pools, memory, provider quotas, and your own retry budget in seconds.</p>
+
+        <div class="concept-diagram" role="img" aria-label="Diagram showing 50,000 documents passing through a bounded worker pool of about 80 workers into a provider, with completed IDs stored in a checkpoint.">
+          <span class="concept-label">Work queue → bounded workers → checkpoint</span>
+          <div class="flow-row">
+            <div class="flow-box"><strong>50,000 documents</strong><span>Queued with stable IDs</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>80 workers</strong><span>Semaphore sized to provider and pool limits</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Provider calls</strong><span>Timeout + transient retry</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Checkpoint</strong><span>Save completed document IDs/hashes</span></div>
+          </div>
+        </div>
+
+        <p><strong>Checkpointing is the interview differentiator.</strong> If the process crashes at document 31,000, completed IDs let it resume without re-billing or duplicating those 31,000 calls. For side-effecting work, checkpointing must also distinguish “called” from “completed.”</p>
       </div>
 
-      <h2 id="s6">6. Model routing, version pinning &amp; canary rollouts</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.1</span> Safe model lifecycle management</h3>
+        <h3><span class="sub-num">6.2</span> Timeouts and connection pools</h3>
+        <p>Use separate budgets for <strong>connect</strong> (can we reach the provider?), <strong>read</strong> (is data still arriving?), and <strong>total request</strong> (when must we stop?). This prevents a DNS problem, a silent stream, and a slow generation from being handled as the same failure.</p>
         <ul>
-          <li><strong>Version pinning:</strong> pin dated model snapshots in prod; floating aliases can silently alter JSON compliance or tone overnight.</li>
-          <li><strong>Capability routing:</strong> map features to logical tiers (<code>fast_extract</code>, <code>reasoning</code>) at the gateway rather than hardcoding vendor IDs in business code.</li>
-          <li><strong>Canary rollouts:</strong> shift 5% &rarr; 25% &rarr; 100% while watching golden evals, schema error rate, and p95 latency with instant rollback.</li>
+          <li><strong>Connect:</strong> fail fast when the network or DNS is wrong.</li>
+          <li><strong>Read:</strong> allow gaps between streamed chunks, but not an indefinite stall.</li>
+          <li><strong>Total deadline:</strong> covers retrieval, model calls, retries, and validation.</li>
+          <li><strong>Pool:</strong> enough connections for the worker count, without opening far more connections than the provider or load balancer can sustain.</li>
         </ul>
+        <p><strong>Worked example.</strong> A job launches 500 async workers, but the HTTP pool allows only 100 connections. Workers queue waiting for a connection rather than calling the model. The symptom looks like model slowness; the bottleneck is actually pool size, worker count, and provider quota working against each other.</p>
       </div>
 
-      <h2 id="s7">7. Observability: request IDs, latency &amp; token logging</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">7.1</span> Telemetry schema &amp; PII hygiene</h3>
-        <ul>
-          <li><strong>Always log:</strong> <code>trace_id</code>, <code>provider_request_id</code>, <code>tenant_id</code>, pinned <code>model</code>, <code>prompt_version</code>, <code>schema_version</code>, <code>ttft_ms</code>, <code>total_ms</code>, <code>input_tokens</code>, <code>cached_tokens</code>, <code>output_tokens</code>, <code>reasoning_tokens</code>, <code>finish_reason</code>, <code>retry_count</code>, <code>error_class</code>.</li>
-          <li><strong>Never log raw by default:</strong> API keys, Bearer tokens, customer PII, or raw document bodies (hash or redact unless policy permits encrypted audit logs).</li>
-        </ul>
+        <h3><span class="sub-num">6.3</span> Batch APIs for work that can wait</h3>
+        <p>Interactive chat needs an answer now. Offline tagging, evaluation runs, and enrichment jobs can often wait minutes or hours. Provider batch APIs trade latency for lower cost and capacity outside interactive limits.</p>
+        <p>Ask three questions before batching: <strong>Can the user wait?</strong> Can partial failure be tolerated? Can each item be retried independently? If yes, batching may be the cheapest reliable design.</p>
       </div>
 
-      <h2 id="s8">8. Graceful degradation &amp; queueing under outages</h2>
+      <h2 id="s7">7. Routing, pinning, canaries, and degradation</h2>
+
       <div class="subtopic-card">
-        <h3><span class="sub-num">8.1</span> Surviving upstream outages</h3>
-        <ul>
-          <li><strong>Circuit breaker + failover:</strong> trip open on sustained 5xx/timeouts and route straight to an evaluated secondary model/provider.</li>
-          <li><strong>Queueing &amp; load shedding:</strong> offload non-interactive tasks to SQS/Celery with backpressure; return cached/static responses or explicit <code>503 Retry-After</code> to live users rather than hanging 60s.</li>
-        </ul>
+        <h3><span class="sub-num">7.1</span> Route by capability, not by vendor name</h3>
+        <p>Business code should ask for <code>fast_extract</code>, <code>grounded_answer</code>, or <code>reasoning</code>—not directly for whichever model was popular during development. The gateway or adapter maps the capability to an approved model for that region, tenant, cost, and latency profile.</p>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.2</span> Pin versions and canary changes</h3>
+        <p>A floating model alias can change output style, JSON compliance, latency, or refusal behavior overnight. Pin a dated version in production, evaluate changes on a golden set, and roll out gradually.</p>
+        <ol>
+          <li>Run the same golden prompts against the current and candidate models.</li>
+          <li>Compare schema failures, groundedness, latency, and token cost.</li>
+          <li>Send a small percentage of traffic to the candidate.</li>
+          <li>Increase slowly only while the guardrail metrics stay healthy.</li>
+          <li>Roll back instantly if quality, safety, or cost regresses.</li>
+        </ol>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.3</span> Circuit breakers and graceful degradation</h3>
+        <p>A <strong>circuit breaker</strong> stops sending requests to a failing provider after repeated failures, allowing it to recover instead of being buried in retries. When the circuit is open, the system can use an evaluated fallback, return a cached answer, queue non-urgent work, or return an honest temporary-unavailable response.</p>
+        <p><strong>Worked example.</strong> The primary provider returns overload errors for several minutes. A chat product should not keep every user waiting for a 60-second timeout. It can route urgent requests to an approved secondary model, show a short “try again soon” state for non-urgent requests, and queue background jobs for later.</p>
+
+        <div class="concept-diagram" role="img" aria-label="Diagram showing requests moving from a primary model to a fallback or queued degraded path when the primary circuit breaker opens.">
+          <span class="concept-label">Primary → breaker → fallback / queue / honest unavailable</span>
+          <div class="flow-row">
+            <div class="flow-box"><strong>Primary healthy</strong><span>Normal calls with deadline and retry</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Repeated 5xx</strong><span>Breaker opens; stop hammering</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Fallback or queue</strong><span>Evaluated model, cache, offline queue</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Probe recovery</strong><span>Small trial traffic before reopening</span></div>
+          </div>
+        </div>
+      </div>
+
+      <h2 id="s8">8. Observability without leaking secrets</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.1</span> Log metadata, not raw secrets</h3>
+        <p>Good telemetry answers: <em>which model ran, which prompt version, how long it took, how many tokens, why it stopped, and did it retry?</em> It does not need raw prompts, documents, keys, or personal data.</p>
+        <table>
+          <thead><tr><th>Log</th><th>Never log by default</th></tr></thead>
+          <tbody>
+            <tr><td>Your trace ID and provider request ID</td><td>API keys, bearer tokens, authorization headers</td></tr>
+            <tr><td>Tenant, model/version, prompt and schema versions</td><td>Raw PII, full customer documents, secrets in context</td></tr>
+            <tr><td>TTFT, total latency, input/output/cache/reasoning tokens</td><td>Unredacted prompts or tool payloads containing sensitive data</td></tr>
+            <tr><td>Finish reason, error class, retry count, fallback used</td><td>Debug dumps copied into tickets or screenshots</td></tr>
+          </tbody>
+        </table>
+        <p>If you must retain content for audit, use an explicit policy: purpose, encryption, access control, retention period, and redaction. “Log everything” is not an observability strategy.</p>
       </div>
 
       <div class="callout blue">
-        <strong>Try it in Colab:</strong> Notebook 1 builds a normalized <code>LLMResult</code> wrapper, split-packet UTF-8 SSE parser, and bounded <code>asyncio.Semaphore</code> retry runner.
+        <strong>Hands-on practice:</strong> the blog explains the decisions. Notebook 1 is where the request wrapping, stream parsing, retry behavior, validation, and concurrency patterns are implemented and exercised.
       </div>
       <div class="btn-row">
-        <a class="colab-btn" href="colabs/01_llm_api_prompts_structured.ipynb" download>Download Notebook 1</a>
+        <a class="colab-btn" href="colabs/01_llm_api_prompts_structured.ipynb" download>Open the hands-on notebook</a>
       </div>
 
-      <h2>Interview questions</h2>
-      <h3>Company-reported questions (public sources)</h3>
-      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>).</div>
+      <h2 id="qa">Interview practice</h2>
+      <h3>Company-reported questions</h3>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>). Treat company labels as reported signals, not official banks.</div>
 
       <details class="qa">
-        <summary>1. Run an LLM call over 50,000 documents (~100 concurrent limit, 429s &amp; timeouts). Write the Python.<span class="qmeta">Reported at Anthropic · coding round</span></summary>
-        <div class="answer"><ul>
-          <li><strong>Concurrency:</strong> bound workers with <code>asyncio.Semaphore(80–100)</code> + tuned <code>httpx.Limits</code> instead of launching 50K tasks at once.</li>
-          <li><strong>Retries:</strong> retry only 429/5xx/timeouts with full-jitter backoff + <code>Retry-After</code> and a per-doc deadline.</li>
-          <li><strong>Checkpointing:</strong> store processed doc IDs/hashes so restarts resume without re-billing the first 30K docs; mention 50%-off Batch API if offline SLA applies.</li>
-        </ul></div>
+        <summary>1. Run an LLM call over 50,000 documents (~100 concurrent limit, 429s &amp; timeouts). How would you design it?<span class="qmeta">Reported at Anthropic · coding round</span></summary>
+        <div class="answer">
+          <p><strong>Answer shape:</strong> put documents in a work queue and process them with a bounded worker pool sized to the provider limit. Retry only transient failures with jitter and a per-document deadline. Save each completed document ID/hash so the job can resume without re-billing. If the work can wait, mention a batch API.</p>
+          <p><strong>Follow-up to expect:</strong> “What happens at document 31,000 if the process crashes?” Your answer is the checkpoint.</p>
+        </div>
       </details>
       <details class="qa">
-        <summary>2. Implement a client pool over multiple LLM providers with failover.<span class="qmeta">Reported at Perplexity · coding round</span></summary>
-        <div class="answer"><ul>
-          <li>Normalize provider adapters behind one <code>LLMClient</code> interface returning a unified <code>LLMResult</code>.</li>
-          <li>Classify retryable (429/5xx/timeout) vs. non-retryable (400/auth) before failing over.</li>
-          <li>Use a sliding-window circuit breaker to skip degraded providers immediately and log fallback reason.</li>
-        </ul></div>
+        <summary>2. Implement a client pool over multiple providers with failover.<span class="qmeta">Reported at Perplexity · coding round</span></summary>
+        <div class="answer">
+          <p>Normalize every provider behind one internal interface and one error language. Classify failures by whether they are retryable, then use a circuit breaker and an evaluated fallback. Log why fallback happened; do not silently mix outputs from unevaluated models.</p>
+        </div>
       </details>
       <details class="qa">
-        <summary>3. Write an SSE/JSON stream parser that handles arbitrary chunk boundaries.<span class="qmeta">Reported at Cohere · coding round</span></summary>
-        <div class="answer"><ul>
-          <li>Decode bytes with <code>codecs.getincrementaldecoder("utf-8")</code> so split multi-byte characters don't crash.</li>
-          <li>Buffer until complete <code>\n\n</code> event delimiters, strip <code>data:</code>, ignore heartbeats, stop on <code>[DONE]</code>, and inspect <code>finish_reason</code>.</li>
-        </ul></div>
+        <summary>3. Write an SSE stream parser that handles arbitrary chunk boundaries.<span class="qmeta">Reported at Cohere · coding round</span></summary>
+        <div class="answer">
+          <p>Buffer bytes, decode incrementally so split multi-byte characters survive, and parse only complete SSE frames. Ignore heartbeat comments, handle the done marker, and inspect the final finish reason before validating or acting.</p>
+        </div>
       </details>
       <details class="qa">
-        <summary>4. Design a distributed token-based rate limiter for a multi-tenant LLM API.<span class="qmeta">Reported at Cohere / xAI · coding round</span></summary>
-        <div class="answer"><ul>
-          <li>Meter on TPM + RPM, not requests alone: reserve <code>estimated_input + max_output_tokens</code> atomically in a Redis Lua token bucket pre-call.</li>
-          <li>Reconcile unused tokens asynchronously using actual <code>response.usage</code> post-call, with per-tenant fairness queues.</li>
-        </ul></div>
+        <summary>4. Design a distributed token-based rate limiter.<span class="qmeta">Reported at Cohere / xAI · coding round</span></summary>
+        <div class="answer">
+          <p>Meter requests and tokens per tenant. Reserve estimated input plus maximum output before the call, then reconcile with actual usage afterward. In a distributed system, a shared counter or lease avoids every node independently spending the same budget.</p>
+        </div>
       </details>
 
       <h3>General interview questions</h3>
       <details class="qa">
-        <summary>1. How do OpenAI Responses, Chat Completions, Anthropic Messages, and Gemini SDK differ—and how do you avoid lock-in?</summary>
-        <div class="answer"><ul>
-          <li>OpenAI Responses uses <code>instructions</code> + typed <code>output[]</code> items; Anthropic uses top-level <code>system</code> + content blocks; Gemini uses <code>GenerateContentConfig</code>.</li>
-          <li>Isolate vendor shapes inside edge adapters translating to/from one internal <code>LLMResult</code> and error hierarchy.</li>
-        </ul></div>
+        <summary>1. How do OpenAI, Anthropic, and Gemini API shapes differ—and how do you avoid lock-in?</summary>
+        <div class="answer"><p>The concepts are the same—instructions, content, output, usage, stop reason—but envelopes differ. Put vendor translation at the adapter boundary and keep business code on one normalized result and error model.</p></div>
       </details>
       <details class="qa">
-        <summary>2. How would you handle timeouts and rate limits from an LLM provider?</summary>
-        <div class="answer"><ul>
-          <li>Set connect (~3s) + read (~20s) timeouts and an overall request deadline.</li>
-          <li>Retry only 429/5xx/network errors with full-jitter backoff + <code>Retry-After</code>; never retry 400s or safety refusals unchanged.</li>
-        </ul></div>
+        <summary>2. How would you handle timeouts and rate limits?</summary>
+        <div class="answer"><p>Use separate connect, read, and total-deadline budgets. Retry only transient failures with jitter and <code>Retry-After</code> handling. Stop at the deadline, then use a fallback or a safe degraded response.</p></div>
       </details>
       <details class="qa">
-        <summary>3. Does temperature=0 make an LLM deterministic?</summary>
-        <div class="answer"><ul>
-          <li>No—floating-point kernel variance, dynamic batching, MoE routing ties, and silent model updates still vary outputs.</li>
-          <li>Put exact rules/math in deterministic code and test LLM quality statistically with golden evals.</li>
-        </ul></div>
+        <summary>3. Does temperature 0 make the model deterministic?</summary>
+        <div class="answer"><p>No. Batching, hardware numerics, routing, and silent model updates can still change outputs. Put exact rules in code and test LLM behavior with a golden evaluation set.</p></div>
       </details>
       <details class="qa">
-        <summary>4. What are the tradeoffs of streaming responses?</summary>
-        <div class="answer"><ul>
-          <li><strong>Pros:</strong> lowers perceived TTFT and keeps HTTP connections alive past proxy timeouts.</li>
-          <li><strong>Cons:</strong> complicates retries/validation after partial tokens are shown; never run side effects until stream completes cleanly.</li>
-        </ul></div>
+        <summary>4. What are the trade-offs of streaming?</summary>
+        <div class="answer"><p>Streaming lowers perceived wait and keeps connections alive, but it complicates validation and recovery after partial output. Never execute a side effect until the complete response has been validated.</p></div>
       </details>
       <details class="qa">
-        <summary>5. What should you log (and never log) for each LLM request?</summary>
-        <div class="answer"><ul>
-          <li><strong>Log:</strong> trace/provider request IDs, tenant ID, pinned model, prompt/schema versions, TTFT, total latency, token breakdown, finish reason, errors.</li>
-          <li><strong>Redact:</strong> API keys, auth headers, PII, and raw customer payloads unless policy explicitly permits encrypted audit logs.</li>
-        </ul></div>
+        <summary>5. What should you log for every LLM request?</summary>
+        <div class="answer"><p>Trace and provider request IDs, tenant, pinned model, prompt/schema versions, TTFT, total latency, token breakdown, finish reason, error class, retries, and fallback use. Redact secrets and PII by default.</p></div>
       </details>
 
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
-          <li><strong>Boundary:</strong> normalize OpenAI / Anthropic / Gemini behind one <code>LLMResult</code>.</li>
-          <li><strong>Resilience:</strong> <code>httpx.Limits</code> + connect/read timeouts + total deadline + <code>Semaphore</code> + full-jitter backoff.</li>
-          <li><strong>Streaming:</strong> incremental UTF-8 + <code>\n\n</code> SSE buffer + verify <code>finish_reason</code> before side effects.</li>
-          <li><strong>Ops:</strong> pin versions, canary 5%, log token breakdown + request IDs, redact PII.</li>
+          <li><strong>Boundary:</strong> one internal result; vendor quirks stay in adapters.</li>
+          <li><strong>Verify:</strong> output shape, finish reason, citations, and safety before acting.</li>
+          <li><strong>Retry:</strong> transient only, jittered, inside a total deadline.</li>
+          <li><strong>Scale:</strong> bounded workers, tuned pools, checkpoints, batch APIs for offline work.</li>
+          <li><strong>Operate:</strong> pin versions, canary, circuit-break, log metadata—not secrets.</li>
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> retrying 400s or billing-cap 429s, spawning 50K unthrottled async tasks, ignoring <code>httpx</code> pool limits, forgetting reasoning tokens share <code>max_output_tokens</code>, and logging unredacted PII.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> retrying bad requests and billing-cap errors, launching 50,000 unbounded tasks, treating temperature 0 as determinism, acting on partial streams, and logging raw prompts with PII or keys.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>

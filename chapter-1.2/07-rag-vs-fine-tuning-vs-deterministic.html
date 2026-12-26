@@ -54,18 +54,18 @@
         </table>
       </div>
 
-      <div class="code-label"><span>Python · 4-tier decision selector</span><span>1.2.7</span></div>
-      <pre><code>def recommend_approach(req: dict) -> str:
-    if req.get("exact_math_or_policy_guard"):
-        return "deterministic_code"
-    if req.get("corpus_tokens", 0) <= 80_000 and req.get("static") and not req.get("row_acls"):
-        return "long_context_prefix_cache"
-    if req.get("needs_fresh_private_facts") or req.get("needs_citations") or req.get("row_acls"):
-        return "RAG"
-    if req.get("baseline_measured") and req.get("labeled_examples", 0) >= 500:
-        if req.get("high_volume_distillation") or req.get("stable_style_or_dsl_gap"):
-            return "fine_tuning_or_distillation"
-    return "prompting_few_shot_baseline"</code></pre>
+      <div class="concept-diagram" role="img" aria-label="Diagram showing a four-tier decision ladder from deterministic code for exact rules, to long-context prompting for small static corpora, to RAG for fresh private knowledge, to fine-tuning for stable behavior at scale.">
+        <span class="concept-label">Simplest reliable approach first</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>Deterministic code</strong><span>Math, rules, permissions</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Prompting / long context</strong><span>Small, static, uniform-access docs</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>RAG</strong><span>Fresh, private, cited knowledge</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Fine-tuning</strong><span>Stable behavior after a measured baseline</span></div>
+        </div>
+      </div>
 
       <h2 id="s2">2. Cost, latency &amp; data trade-offs</h2>
       <div class="subtopic-card">

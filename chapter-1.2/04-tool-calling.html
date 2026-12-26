@@ -132,30 +132,18 @@
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · parallel tool loop with cycle guard &amp; final-step synthesis</span><span>agent loop</span></div>
-      <pre><code>import asyncio, json
-
-async def run_agent(user_msg: str, user_ctx: dict, max_steps: int = 6):
-    messages = [{"role": "system", "content": "Use tools when needed."}, {"role": "user", "content": user_msg}]
-    seen = set()
-    for step in range(max_steps):
-        msg = await call_model(messages, tools=tools, tool_choice=("none" if step == max_steps - 1 else "auto"))
-        calls = msg.get("tool_calls") or []
-        if not calls:
-            return msg["content"]
-        messages.append(msg)
-
-        async def run_one(call):
-            sig = (call["name"], json.dumps(call["arguments"], sort_keys=True))
-            if sig in seen:
-                return {"status": "cycle_blocked", "error": "Do not repeat identical calls."}
-            seen.add(sig)
-            return await validate_auth_and_execute(call["name"], call["arguments"], user_ctx)
-
-        results = await asyncio.gather(*(run_one(c) for c in calls))
-        for call, res in zip(calls, results):
-            messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(res)})
-    return "Stopped safely at step limit."</code></pre>
+      <div class="concept-diagram" role="img" aria-label="Diagram showing a bounded agent loop: model proposes tool calls, backend validates and executes them, results return to the model, and the loop stops at a final answer or step limit.">
+        <span class="concept-label">Bounded tool loop</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>Model proposes</strong><span>Tool name and arguments</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Backend validates</strong><span>Schema, RBAC, cycle guard</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Execute</strong><span>Timeout, approval, idempotency</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Return result</strong><span>Repeat or finish within max steps</span></div>
+        </div>
+      </div>
 
       <h2 id="s8">8. Tool sandboxing, timeouts &amp; permissioning</h2>
       <div class="subtopic-card">

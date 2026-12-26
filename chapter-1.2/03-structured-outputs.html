@@ -101,23 +101,7 @@ class TicketExtraction(BaseModel):
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · fence stripping + bounded 1-attempt repair</span><span>defensive boundary</span></div>
-      <pre><code>import re
-from pydantic import ValidationError
-
-def strip_fences(raw: str) -> str:
-    m = re.search(r"```(?:json)?\s*(.*?)\s*```", raw, flags=re.DOTALL)
-    return m.group(1) if m else raw.strip()
-
-def parse_or_repair(raw_text: str, repair_fn, max_repairs: int = 1) -> TicketExtraction:
-    current = raw_text
-    for attempt in range(max_repairs + 1):
-        try:
-            return TicketExtraction.model_validate_json(strip_fences(current))
-        except (ValidationError, ValueError) as err:
-            if attempt == max_repairs:
-                raise
-            current = repair_fn(str(err))</code></pre>
+      <p class="micro-snippet">Fallback boundary only — strip accidental fences, validate, allow one repair attempt, then escalate safely.</p>
 
       <h2 id="s5">5. Handling arrays, nesting &amp; reference/recursion limits</h2>
       <div class="subtopic-card">

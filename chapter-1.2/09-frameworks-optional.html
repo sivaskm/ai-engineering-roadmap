@@ -89,20 +89,7 @@
         </table>
       </div>
 
-      <div class="code-label"><span>Python · framework-agnostic Protocol boundary</span><span>1.2.9</span></div>
-      <pre><code>from typing import Protocol
-from pydantic import BaseModel
-
-class LLMGateway(Protocol):
-    def extract(self, prompt: str, schema: type[BaseModel]) -> BaseModel: ...
-
-class InvoiceService:
-    """Domain code depends ONLY on Protocol; swap Plain SDK, LiteLLM, or Instructor safely."""
-    def __init__(self, gateway: LLMGateway):
-        self.gateway = gateway
-
-    def parse(self, text: str, schema: type[BaseModel]) -> BaseModel:
-        return self.gateway.extract(text, schema)</code></pre>
+      <p class="micro-snippet">Boundary rule — domain code depends on your own gateway contract, not on framework objects.</p>
 
       <h2 id="s6">6. Framework pitfalls: hidden prompts, token bloat &amp; version churn</h2>
       <div class="subtopic-card">

@@ -85,29 +85,18 @@
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · circuit breaker state machine</span><span>1.2.6</span></div>
-      <pre><code>import time
-
-class CircuitBreaker:
-    def __init__(self, threshold: int = 5, recovery_s: float = 30.0):
-        self.threshold, self.recovery_s = threshold, recovery_s
-        self.failures, self.state, self.opened_at = 0, "CLOSED", 0.0
-
-    def allow_primary(self) -> bool:
-        if self.state == "CLOSED":
-            return True
-        if self.state == "OPEN" and (time.monotonic() - self.opened_at) >= self.recovery_s:
-            self.state = "HALF_OPEN"
-            return True
-        return False
-
-    def record_success(self):
-        self.failures, self.state = 0, "CLOSED"
-
-    def record_failure(self):
-        self.failures += 1
-        if self.state == "HALF_OPEN" or self.failures >= self.threshold:
-            self.state, self.opened_at = "OPEN", time.monotonic()</code></pre>
+      <div class="concept-diagram" role="img" aria-label="Diagram showing a circuit breaker moving from closed to open after repeated failures, then half-open trial requests, then closed after success.">
+        <span class="concept-label">Circuit-breaker states</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>CLOSED</strong><span>Primary receives traffic</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>OPEN</strong><span>Fail over immediately</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>HALF-OPEN</strong><span>Probe with limited traffic</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>CLOSED</strong><span>Success restores primary</span></div>
+        </div>
+      </div>
 
       <h2 id="s5">5. Model families with price/latency tiers for smart routing</h2>
       <div class="subtopic-card">
@@ -129,17 +118,7 @@ class CircuitBreaker:
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · tenant- and ACL-isolated exact cache key</span><span>zero leakage</span></div>
-      <pre><code>import hashlib, json
-
-def build_cache_key(*, tenant_id: str, acl: tuple[str, ...], prompt_ver: str,
-                    schema_ver: str, model: str, doc_hashes: list[str], messages: list[dict]) -> str:
-    payload = {
-        "tenant_id": tenant_id, "acl": sorted(acl),
-        "prompt_ver": prompt_ver, "schema_ver": schema_ver,
-        "model": model, "doc_hashes": doc_hashes, "messages": messages,
-    }
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()</code></pre>
+      <p class="micro-snippet">Cache-key rule — hash tenant + ACL + model + prompt/schema versions + document fingerprints + canonical messages.</p>
 
       <h2 id="s7">7. Evaluating cached-response staleness &amp; safety</h2>
       <div class="subtopic-card">
