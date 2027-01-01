@@ -240,24 +240,33 @@ answer = "".join(parts)
       </div>
 
       <div class="subtopic-card">
-        <h3><span class="sub-num">3.2</span> The split-chunk trap</h3>
-        <p>Network packets do not respect application boundaries. A chunk can end in the middle of a JSON object, an SSE event, or even a multi-byte character such as an emoji. A naive parser that assumes “one chunk equals one event” will intermittently fail.</p>
+        <h3><span class="sub-num">3.2</span> What SSE, events, and chunks actually are (the split-chunk trap)</h3>
+        <p>If you use the official SDK (`for event in stream`), the SDK reads streaming data safely for you. If you ever parse a stream yourself over raw HTTP, you need three terms:</p>
+        <ul>
+          <li><strong>SSE (Server-Sent Events):</strong> the standard web format LLM APIs use to stream text. Instead of closing after one big reply, the HTTP connection stays open and the server pushes small plain-text messages one after another.</li>
+          <li><strong>An Event (or SSE frame):</strong> one complete message sent by the server, always marked at the end by a blank line (<code>\n\n</code>)—for example: <code>data: {"delta": "Hello"}\n\n</code>.</li>
+          <li><strong>A Chunk (network packet slice):</strong> whatever raw bytes happen to arrive from Wi-Fi or TCP in one `read()`. The internet slices data purely by packet size—it does <em>not</em> wait for a full JSON line or even a complete 4-byte emoji!</li>
+        </ul>
+
+        <div class="example-strip">
+          <div><strong>What you wish arrived per read:</strong><br>Chunk 1 = <code>data: {"delta": "Hi"}\n\n</code> (1 neat, parseable JSON event)</div>
+          <div class="bad"><strong>What actually happens over TCP:</strong><br>Chunk 1 = <code>data: {"del</code> &rarr; <code>json.loads()</code> crashes!<br>Chunk 2 = <code>ta": "Hi"}\n\n</code></div>
+        </div>
 
         <div class="concept-diagram" role="img" aria-label="Diagram showing byte chunks being buffered and decoded until complete server-sent events are available for parsing.">
-          <span class="concept-label">Buffer → decode → split events → parse → validate</span>
+          <span class="concept-label">How to parse safely: buffer → decode → split on blank line → parse JSON</span>
           <div class="flow-row">
-            <div class="flow-box"><strong>Bytes arrive</strong><span>Arbitrary splits, including inside UTF-8</span></div>
+            <div class="flow-box"><strong>1. Bytes arrive</strong><span>Raw chunks may stop mid-emoji or mid-JSON</span></div>
             <div class="flow-arrow" aria-hidden="true">→</div>
-            <div class="flow-box"><strong>Incremental decoder</strong><span>Keeps incomplete characters safely</span></div>
+            <div class="flow-box"><strong>2. Incremental UTF-8 decoder</strong><span>Holds half-received characters (like emojis) until all bytes arrive</span></div>
             <div class="flow-arrow" aria-hidden="true">→</div>
-            <div class="flow-box"><strong>Event buffer</strong><span>Wait for a complete SSE frame</span></div>
+            <div class="flow-box"><strong>3. Text buffer</strong><span>Keep appending until you see a blank line (<code>\n\n</code>)</span></div>
             <div class="flow-arrow" aria-hidden="true">→</div>
-            <div class="flow-box"><strong>Assembled answer</strong><span>Check finish reason, then validate</span></div>
+            <div class="flow-box"><strong>4. Parse &amp; validate</strong><span>Now run <code>json.loads()</code> cleanly; wait for finish before acting</span></div>
           </div>
         </div>
 
-        <p class="micro-snippet">Rule to remember — never execute a side effect from a partial token or incomplete JSON object.</p>
-        <p><strong>Worked example.</strong> A streamed refund explanation looks complete on screen, but the provider disconnects before the final structured fields arrive. The UI may show text; the application must not create the refund until the full, validated result is present.</p>
+        <p><strong>Why side effects still wait:</strong> even if Chunk 1–10 look like a full explanation in the UI, the server could disconnect before the final verification fields arrive. Show streamed words on screen immediately, but only update a database or trigger an action once the entire stream finishes cleanly.</p>
       </div>
 
       <h2 id="s4">4. Errors: classify before you retry</h2>
