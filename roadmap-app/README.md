@@ -4,16 +4,16 @@ A local, dependency-free web app for the chapter-based AI Engineering roadmap an
 
 ## Run locally
 
-From this folder:
+From the repository root (`ai-engineering-roadmap/`), so links to `chapter-1.2/` and `shared/` resolve cleanly:
 
 ```powershell
-python -m http.server 8000
+python -m http.server 8001
 ```
 
 Then open:
 
 ```text
-http://localhost:8000
+http://localhost:8001/roadmap-app/
 ```
 
 You can also open `index.html` directly in a browser. Using the local server is recommended so browser storage behaves consistently.
