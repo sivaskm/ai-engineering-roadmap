@@ -350,8 +350,9 @@ def call_with_deadline(fn, *, max_attempts=4, deadline_s=10.0, base_delay=0.5):
       </div>
 
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.2</span> Requests are only half the limit</h3>
-        <p>Providers can limit <strong>requests per minute</strong>, <strong>tokens per minute</strong>, concurrent requests, and total spend. A feature can be well below the request limit and still fail because each prompt contains 8,000 tokens.</p>
+        <h3><span class="sub-num">5.2</span> Requests are only half the limit (RPM vs. TPM)</h3>
+        <p>Unlike normal web APIs, LLM providers enforce two separate speed limits at the same time: <strong>requests per minute (RPM)</strong> and <strong>tokens per minute (TPM)</strong>—plus concurrent connections and monthly spend.</p>
+        <p><strong>Worked math:</strong> suppose your account allows <strong>500 requests/min (RPM)</strong> and <strong>200,000 tokens/min (TPM)</strong>. If each RAG prompt attaches long docs totaling <strong>8,000 tokens</strong>, just <strong>25 requests</strong> in one minute hits <code>25 &times; 8,000 = 200,000 tokens</code>. Even though you are at only 5% of your request allowance (25 of 500), the provider starts blocking you with <code>429 Too Many Requests</code> because your <em>token</em> bucket is empty.</p>
 
         <table>
           <thead><tr><th>Limit</th><th>Interview example</th><th>Design response</th></tr></thead>
@@ -363,7 +364,7 @@ def call_with_deadline(fn, *, max_attempts=4, deadline_s=10.0, base_delay=0.5):
           </tbody>
         </table>
 
-        <p>Before calling, an enterprise system may <strong>reserve</strong> estimated input tokens plus the maximum output allowance. After the call, it reconciles the reservation against actual usage. This prevents one tenant from consuming the whole budget before anyone knows.</p>
+        <p><strong>Preventing budget overruns (reserve → reconcile):</strong> suppose a customer has 2,000 tokens left in their daily quota, and they click “Run” at the exact same second in three browser tabs. Before calling the LLM, your backend reserves estimated input + max output tokens upfront (e.g., locking 1,500 tokens). Once the call finishes using only 900 actual tokens, you refund the unused 600 tokens back—blocking concurrent bursts from overspending the budget.</p>
       </div>
 
       <h2 id="s6">6. Scale: concurrency, timeouts, and checkpoints</h2>
