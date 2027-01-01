@@ -309,8 +309,8 @@ answer = "".join(parts)
           <div class="bad"><strong>Full jitter:</strong> each client waits a different random interval, so retries arrive spread out and the provider can recover.</div>
         </div>
 
-        <p>Always combine retries with an <strong>overall deadline</strong>: for example, “this user request may spend at most 8 seconds in model calls.” Three retries of a 20-second call are not a resilient 3-second API.</p>
-        <p><strong>SDK warning:</strong> SDK default retry counts are small. Decide explicitly whether the SDK retry loop or your adapter owns the total deadline; do not accidentally nest two retry policies.</p>
+        <p>Always pair retries with an <strong>overall request deadline</strong>. Suppose your product promises users a reply within <strong>3–8 seconds</strong>, but each LLM call has a 20-second timeout with 3 retries: if the provider hangs, 1 initial attempt + 3 retries takes <strong>80+ seconds</strong> before failing—long after your user already gave up. Set a shorter per-attempt timeout and stop retrying the moment total elapsed time hits your deadline.</p>
+        <p><strong>SDK warning:</strong> official SDKs retry automatically a couple of times by default (e.g., 2 retries). Disable SDK retries if you wrap calls in your own retry loop—nesting both multiplies wait time (<code>3 outer &times; 3 SDK = 9 attempts</code>).</p>
 
         <h4>What a guarded call looks like</h4>
         <p>You rarely write a retry loop by hand in production—SDKs and gateways do this. The snippet below shows the decision your adapter must make, in the smallest readable form.</p>
