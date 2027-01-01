@@ -106,7 +106,7 @@ print(resp.usage)        # tokens billed</code></pre>
           <li><strong>Maximum output tokens:</strong> a hard spending and truncation guard—not the same thing as the whole context window.</li>
           <li><strong>Reasoning models:</strong> internal reasoning may consume part of the output budget, so answer space can be smaller than expected.</li>
         </ul>
-        <p><strong>Interview answer:</strong> “Exact business rules, arithmetic, and permissions belong in deterministic code. The LLM proposes language; code decides. I test LLM behavior statistically with a golden set instead of asserting one output.”</p>
+        <p>Because outputs can vary across runs and model updates, keep exact math and rules in regular code and verify model behavior across a test dataset instead of asserting one exact string.</p>
       </div>
 
       <h2 id="s2">2. Provider differences without vendor lock-in</h2>
@@ -362,7 +362,7 @@ def call_with_deadline(fn, *, max_attempts=4, deadline_s=10.0, base_delay=0.5):
           </div>
         </div>
 
-        <p><strong>Checkpointing is the interview differentiator.</strong> If the process crashes at document 31,000, completed IDs let it resume without re-billing or duplicating those 31,000 calls. For side-effecting work, checkpointing must also distinguish “called” from “completed.”</p>
+        <p><strong>Save checkpoints so long jobs can resume.</strong> If the process crashes at document 31,000, completed IDs let it resume without re-billing or duplicating those 31,000 calls. For side-effecting work, checkpointing must also distinguish “called” from “completed.”</p>
         <div class="code-label"><span>Python · async bounded concurrency + semaphore</span><span>1.2.1</span></div>
         <pre><code>import asyncio
 from openai import AsyncOpenAI
