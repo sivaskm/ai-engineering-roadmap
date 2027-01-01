@@ -23,9 +23,7 @@
         <span class="badge score-2">Importance 2/5 · optional</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Default to plain provider SDKs + Pydantic behind a thin internal protocol so prefix caching, timeouts, and retries stay transparent. Adopt LiteLLM for unified routing, Outlines for self-hosted grammar decoding, or LangGraph only when durable checkpointed state justifies the coupling.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> orchestration (LangGraph/LlamaIndex) → validation &amp; routing (Instructor/Outlines/LiteLLM) → isolating frameworks behind your own interface.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -38,18 +36,6 @@
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Pitfalls: bloat, churn &amp; leaks</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
-      </div>
-
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Plain SDK + Pydantic first for transparency and control.</li>
-          <li>Frameworks help for durable graphs, connectors, routing, and validation retries.</li>
-          <li>Inspect wire payloads; hidden prompts can break caching and add tokens.</li>
-          <li>Pin versions and keep domain code behind your own interface.</li>
-          <li>Own security, evals, and idempotency outside the framework.</li>
-          <li>Know what each library abstracts before adopting it.</li>
-        </ul>
       </div>
 
       <h2 id="s1">1. LangChain abstractions: chains, agents &amp; retrievers</h2>
@@ -120,6 +106,22 @@ class InvoiceService:
           <li><strong>Own security outside the framework:</strong> tenant RBAC checks, idempotency keys, and PII redaction belong in your backend code.</li>
           <li><strong>Keep evals framework-agnostic:</strong> test golden inputs → typed outputs across your <code>LLMGateway</code> so swapping libraries never invalidates benchmarks.</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Plain SDK + Pydantic first for transparency and control.</li>
+          <li>Frameworks help for durable graphs, connectors, routing, and validation retries.</li>
+          <li>Inspect wire payloads; hidden prompts can break caching and add tokens.</li>
+          <li>Pin versions and keep domain code behind your own interface.</li>
+          <li>Own security, evals, and idempotency outside the framework.</li>
+          <li>Know what each library abstracts before adopting it.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Default to plain provider SDKs + Pydantic behind a thin internal protocol so prefix caching, timeouts, and retries stay transparent. Adopt LiteLLM for unified routing, Outlines for self-hosted grammar decoding, or LangGraph only when durable checkpointed state justifies the coupling.”
       </div>
 
       <div class="callout blue">

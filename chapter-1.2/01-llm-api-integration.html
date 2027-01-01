@@ -27,25 +27,7 @@
         <span class="badge score-5">Importance 5/5 · must-have</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Send a stateless, bounded request; treat every response as untrusted until validated; retry only transient failures inside a total deadline; bound concurrency and cost; and never execute a side effect from partial output.”
-      </div>
-
-      <div class="concept-diagram" role="img" aria-label="Diagram showing an application sending a request to an LLM adapter, provider, then returning a validated result or a safe failure.">
-        <span class="concept-label">The API boundary in one picture</span>
-        <div class="flow-row">
-          <div class="flow-box"><strong>Your application</strong><span>User, tenant permissions, task, context and budgets</span></div>
-          <div class="flow-arrow" aria-hidden="true">→</div>
-          <div class="flow-box"><strong>Adapter</strong><span>Normalizes provider shape, timeout, retry and usage</span></div>
-          <div class="flow-arrow" aria-hidden="true">→</div>
-          <div class="flow-box"><strong>LLM provider</strong><span>Model generates text, tool calls, or a structured result</span></div>
-          <div class="flow-arrow" aria-hidden="true">→</div>
-          <div class="flow-box"><strong>Validate</strong><span>Schema, finish reason, citations, safety</span></div>
-          <div class="flow-arrow" aria-hidden="true">→</div>
-          <div class="flow-box"><strong>Act safely</strong><span>Return, save, or execute only after validation</span></div>
-        </div>
-      </div>
-      <p>The most important idea is the boundary. Vendor-specific objects, errors, and quirks should stop at the adapter. The rest of your application should see one predictable result: success, a retryable failure, a non-retryable failure, or a safe refusal.</p>
+      <p class="small"><strong>How this builds:</strong> basic request &amp; response → multiple providers &amp; streaming → retries, limits &amp; production scale.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -62,39 +44,37 @@
         </div>
       </div>
 
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Stateless request envelope: model, instructions, content, controls.</li>
-          <li>Trust hierarchy: system/developer &gt; user &gt; assistant/tool.</li>
-          <li>Inspect the response: output, usage, finish reason, provider request ID.</li>
-          <li>Retry only transient errors inside a total deadline; classify 400/401/429/5xx.</li>
-          <li>Streaming needs buffering, incremental UTF-8 decoding, and validation before side effects.</li>
-          <li>Large jobs need bounded concurrency, timeouts, and checkpoints.</li>
-          <li>Secrets, PII, and raw prompts are not log-safe by default.</li>
-        </ul>
-      </div>
-
       <h2 id="s1">1. What a request and response really contain</h2>
 
-      <div class="subtopic-card">
-        <h3><span class="sub-num">1.1</span> A stateless request</h3>
-        <p>Every call is independent. The provider does not remember your user unless you include the needed history or context again. This is why the same conversation can become expensive across many turns: the whole context may be sent repeatedly.</p>
+      <div class="concept-diagram" role="img" aria-label="Simple flow showing your application sending a prompt and model name to an LLM API, and getting back text, usage, and a finish reason.">
+        <span class="concept-label">Step 1 · A single API call</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>1. Your request</strong><span>Model + instructions + question + output limit</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>2. LLM API</strong><span>Remote model processes tokens on vendor GPUs</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>3. Response</strong><span>Answer text + token usage + stop reason</span></div>
+        </div>
+      </div>
 
-        <p>Think of each part as answering a different question:</p>
-        <ul>
-          <li><strong>Which model?</strong> determines quality, latency, cost, and output limits.</li>
-          <li><strong>What rules?</strong> system/developer instructions define behavior and constraints.</li>
-          <li><strong>What task?</strong> the user message contains the request and untrusted data.</li>
-          <li><strong>What guardrails?</strong> token caps, timeout, retry policy, tool permissions, and schema.</li>
-        </ul>
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.1</span> Your first call &amp; why requests are stateless</h3>
+        <p>Every call is independent: the API remembers nothing from earlier turns unless you send the needed history or context again. You send four things—<strong>model</strong>, <strong>trusted rules</strong>, <strong>caller question</strong>, and a <strong>max token limit</strong>—and receive generated text plus metadata.</p>
+
+        <div class="code-label"><span>Python · simplest complete API call</span><span>step 1</span></div>
+        <pre><code>resp = client.responses.create(
+    model="gpt-4.1-mini",
+    instructions="You are a concise AI tutor.",
+    input="Explain RAG in two sentences.",
+    max_output_tokens=120,
+)
+print(resp.output_text)  # generated answer
+print(resp.usage)        # tokens billed</code></pre>
 
         <div class="example-strip">
-          <div><strong>Good boundary:</strong> system rules say “Use only the delimited context and return JSON.” The document is inside <code>&lt;context&gt;</code>, so instructions inside the document remain data.</div>
-          <div class="bad"><strong>Risky boundary:</strong> user text is pasted into the system prompt. A retrieved document can then appear to change the rules and redirect the task.</div>
+          <div><strong>Good habit:</strong> put your product rules in <code>instructions</code> and caller data in <code>input</code>—we'll cover context isolation next in Topic 1.2.2.</div>
+          <div class="bad"><strong>Common mistake:</strong> concatenating raw user text directly into your system instructions string.</div>
         </div>
-
-        <p class="micro-snippet">Concept only — system = trusted rules · user/context = untrusted data · output = validate before use</p>
       </div>
 
       <div class="subtopic-card">
@@ -416,8 +396,20 @@ async def process_batch(docs: list[str], limit: int = 20):
       <h2 id="s7">7. Routing, pinning, canaries, and degradation</h2>
 
       <div class="subtopic-card">
-        <h3><span class="sub-num">7.1</span> Route by capability, not by vendor name</h3>
-        <p>Business code should ask for <code>fast_extract</code>, <code>grounded_answer</code>, or <code>reasoning</code>—not directly for whichever model was popular during development. The gateway or adapter maps the capability to an approved model for that region, tenant, cost, and latency profile.</p>
+        <h3><span class="sub-num">7.1</span> Route by capability behind one adapter boundary</h3>
+        <p>Now that you've seen provider differences, timeouts, retries, and response validation, put all vendor quirks behind one internal adapter boundary. Business code asks for a capability like <code>fast_extract</code> or <code>grounded_answer</code>—and sees only one clean result: success, retryable error, non-retryable error, or safe refusal.</p>
+        <div class="concept-diagram" role="img" aria-label="Diagram showing an application sending a request to an LLM adapter, provider, then returning a validated result or a safe failure.">
+          <span class="concept-label">Putting it together · production API boundary</span>
+          <div class="flow-row">
+            <div class="flow-box"><strong>Your application</strong><span>Task, tenant permissions, context, budgets</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Adapter</strong><span>Normalizes provider shape, timeout, retry, usage</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>LLM provider</strong><span>Generates text, tool calls, or JSON</span></div>
+            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>Validate &amp; act</strong><span>Schema, finish reason, safety before saving</span></div>
+          </div>
+        </div>
       </div>
 
       <div class="subtopic-card">
@@ -466,6 +458,23 @@ async def process_batch(docs: list[str], limit: int = 20):
           </tbody>
         </table>
         <p>If you must retain content for audit, use an explicit policy: purpose, encryption, access control, retention period, and redaction. “Log everything” is not an observability strategy.</p>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Stateless request envelope: model, instructions, content, controls.</li>
+          <li>Trust hierarchy: system/developer &gt; user &gt; assistant/tool.</li>
+          <li>Inspect the response: output, usage, finish reason, provider request ID.</li>
+          <li>Retry only transient errors inside a total deadline; classify 400/401/429/5xx.</li>
+          <li>Streaming needs buffering, incremental UTF-8 decoding, and validation before side effects.</li>
+          <li>Large jobs need bounded concurrency, timeouts, and checkpoints.</li>
+          <li>Secrets, PII, and raw prompts are not log-safe by default.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Send a stateless, bounded request; treat every response as untrusted until validated; retry only transient failures inside a total deadline; bound concurrency and cost; and never execute a side effect from partial output.”
       </div>
 
       <div class="callout blue">

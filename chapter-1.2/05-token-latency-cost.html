@@ -23,9 +23,7 @@
         <span class="badge score-4">Importance 4/5 · strong</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Prefill is compute-bound (drives TTFT); decode is memory-bandwidth-bound (drives TPOT and 3–10&times; output pricing). Budget uncached input, discounted cached prefix, visible + reasoning output, and per-stage p95 latency—enforced with tenant quotas and drift alerts.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> what tokens are → why prefill vs. decode drives cost and latency → caching savings, quotas &amp; alerts.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -39,19 +37,6 @@
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Usage drift &amp; anomalies</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
-      </div>
-
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Tokens are not words; exact counts depend on the tokenizer.</li>
-          <li>Context window = input + output; max_output_tokens caps generation.</li>
-          <li>Cost = uncached input + discounted cached input + output + reasoning tokens.</li>
-          <li>TTFT vs TPOT; optimize p95/p99, not mean latency.</li>
-          <li>Reduce context and output before switching to a more expensive model.</li>
-          <li>Set per-request and per-tenant budgets; monitor cost and cache-hit rate.</li>
-          <li>Agent loops compound input tokens across steps.</li>
-        </ul>
       </div>
 
       <h2 id="s1">1. Token counting, tokenizers &amp; BPE/byte-level encoding</h2>
@@ -152,6 +137,23 @@
           <li><strong>Prefix cache-hit rate drops:</strong> signals accidental prefix invalidation destroying your 90% input savings.</li>
           <li><strong>Truncation &amp; reasoning spikes:</strong> alert when <code>finish_reason == "length"</code> or <code>reasoning_tokens</code> surges right after a deployment.</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Tokens are not words; exact counts depend on the tokenizer.</li>
+          <li>Context window = input + output; max_output_tokens caps generation.</li>
+          <li>Cost = uncached input + discounted cached input + output + reasoning tokens.</li>
+          <li>TTFT vs TPOT; optimize p95/p99, not mean latency.</li>
+          <li>Reduce context and output before switching to a more expensive model.</li>
+          <li>Set per-request and per-tenant budgets; monitor cost and cache-hit rate.</li>
+          <li>Agent loops compound input tokens across steps.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Prefill is compute-bound (drives TTFT); decode is memory-bandwidth-bound (drives TPOT and 3–10&times; output pricing). Budget uncached input, discounted cached prefix, visible + reasoning output, and per-stage p95 latency—enforced with tenant quotas and drift alerts.”
       </div>
 
       <div class="callout blue">

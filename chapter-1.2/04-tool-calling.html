@@ -23,9 +23,7 @@
         <span class="badge score-5">Importance 5/5 · must-have</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Model proposes; code validates args with Pydantic, resolves RBAC from authenticated session context, gates writes behind HITL approval and idempotency keys, returns structured errors for recovery, and bounds loops via max steps, budgets, and cycle detection.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> two-step tool call basics → safe schemas &amp; retry recovery → bounded loops, RBAC, MCP security &amp; evals.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -41,19 +39,6 @@
           <a class="syllabus-jump" href="#s9"><span class="jump-num">9</span>MCP &amp; trajectory evals</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
-      </div>
-
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>The model proposes tool calls; your backend executes them.</li>
-          <li>Tool schema: name, description, strict parameters, enums, required fields.</li>
-          <li>Validate tool name, arguments, and permissions before execution.</li>
-          <li>Read tools vs write tools; writes need approval, idempotency, and audit logs.</li>
-          <li>Bound steps, tokens, and time; detect repeated calls; return structured errors.</li>
-          <li>Evaluate tool selection, arguments, task success, and unsafe actions.</li>
-          <li>MCP adds tool connectivity and supply-chain risks.</li>
-        </ul>
       </div>
 
       <h2 id="s1">1. Tool/function calling request format &amp; JSON Schema</h2>
@@ -208,6 +193,23 @@ messages.append({"role": "tool", "tool_call_id": call.id, "content": json.dumps(
         <ul>
           <li><strong>Trajectory evaluation:</strong> grading only the final prose answer misses broken agents. Score full execution traces on: (1) right tool picked, (2) valid arguments, (3) step efficiency, (4) clean recovery from simulated errors, and (5) <strong>0% unsafe action rate</strong> on injection tests.</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>The model proposes tool calls; your backend executes them.</li>
+          <li>Tool schema: name, description, strict parameters, enums, required fields.</li>
+          <li>Validate tool name, arguments, and permissions before execution.</li>
+          <li>Read tools vs write tools; writes need approval, idempotency, and audit logs.</li>
+          <li>Bound steps, tokens, and time; detect repeated calls; return structured errors.</li>
+          <li>Evaluate tool selection, arguments, task success, and unsafe actions.</li>
+          <li>MCP adds tool connectivity and supply-chain risks.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Model proposes; code validates args with Pydantic, resolves RBAC from authenticated session context, gates writes behind HITL approval and idempotency keys, returns structured errors for recovery, and bounds loops via max steps, budgets, and cycle detection.”
       </div>
 
       <div class="callout blue">

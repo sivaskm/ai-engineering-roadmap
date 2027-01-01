@@ -23,9 +23,7 @@
         <span class="badge score-4">Importance 4/5 · strong</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Deterministic code handles exact math, rules, and RBAC; prompting/long-context caching handles small static docs; RAG handles fresh, private, cited, or ACL-scoped corpora; fine-tuning (LoRA/SFT/distillation) targets stable format, behavior, or high-volume cost cuts after a measured baseline.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> 4-tier decision ladder → trade-offs of RAG vs. fine-tuning → hybrid &amp; code guardrails.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -39,19 +37,6 @@
           <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Rules engine / classifier vs LLM</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
-      </div>
-
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Deterministic code for math, rules, permissions, and exact workflows.</li>
-          <li>Prompting/long context for small static corpora.</li>
-          <li>RAG for fresh, private, cited, or ACL-scoped knowledge.</li>
-          <li>Fine-tuning for stable behavior/style/format after a measured baseline.</li>
-          <li>Fine-tuning does not solve knowledge freshness or citations.</li>
-          <li>Code wraps the model: pre/post-process and enforce thresholds outside the LLM.</li>
-          <li>Use hybrids when facts and behavior both need work.</li>
-        </ul>
       </div>
 
       <h2 id="s1">1. Retrieve vs. fine-tune vs. hardcode decision framework</h2>
@@ -147,6 +132,23 @@ cited = [cid for cid in draft.citations if cid in valid_ids]  # strip hallucinat
           <li><strong>Closed-label routing &amp; spam filtering:</strong> DeBERTa or FastText classifiers classify 10 fixed categories on CPU in &lt;5ms at essentially zero cost compared to ~400ms generative LLM calls.</li>
           <li><strong>Auditable business decisions:</strong> eligibility scoring, tax math, access control, and refund caps must be 100% reproducible, unit-tested, and explainable in code.</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Deterministic code for math, rules, permissions, and exact workflows.</li>
+          <li>Prompting/long context for small static corpora.</li>
+          <li>RAG for fresh, private, cited, or ACL-scoped knowledge.</li>
+          <li>Fine-tuning for stable behavior/style/format after a measured baseline.</li>
+          <li>Fine-tuning does not solve knowledge freshness or citations.</li>
+          <li>Code wraps the model: pre/post-process and enforce thresholds outside the LLM.</li>
+          <li>Use hybrids when facts and behavior both need work.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Deterministic code handles exact math, rules, and RBAC; prompting/long-context caching handles small static docs; RAG handles fresh, private, cited, or ACL-scoped corpora; fine-tuning (LoRA/SFT/distillation) targets stable format, behavior, or high-volume cost cuts after a measured baseline.”
       </div>
 
       <div class="callout blue">

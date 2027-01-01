@@ -23,9 +23,7 @@
         <span class="badge score-4">Importance 4/5 · strong</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Use ACL-isolated exact caching and byte-identical prefix caching for 50–90% savings; avoid naive semantic caching where negation or IDs flip meaning; push async jobs to 50%-off Batch APIs; and wrap providers in circuit breakers + evaluated fallback cascades.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> basic exact caching → offline batching &amp; GPU scheduling → circuit breakers &amp; safe keys.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -41,30 +39,17 @@
         </div>
       </div>
 
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Exact cache key includes tenant/ACL, model, prompt/schema versions, parameters, and doc fingerprints.</li>
-          <li>Prefix caching requires a byte-identical prefix; any early edit invalidates it.</li>
-          <li>Semantic caching is risky for negation, IDs, policy, permissions, and sensitive data.</li>
-          <li>Use batch/async APIs for offline work; map results by item ID.</li>
-          <li>Circuit breaker states: CLOSED → OPEN → HALF_OPEN; fallback only to evaluated models.</li>
-          <li>Bound retries; do not retry non-idempotent writes.</li>
-          <li>Audit stale hits, tenant isolation, and fallback quality.</li>
-        </ul>
-      </div>
-
       <h2 id="s1">1. Semantic vs. exact/prefix caching &amp; invalidation</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">6.1</span> Four cache layers &amp; why semantic caching goes wrong</h3>
-        <p>Not all caches store whole answers. You can cache intermediate attention states (<strong>Prefix Cache</strong>), exact identical inputs (<strong>Exact Cache</strong>), retrieved documents (<strong>Retrieval Cache</strong>), or paraphrases matched by vector similarity (<strong>Semantic Cache</strong>):</p>
+        <h3><span class="sub-num">6.1</span> Start with exact caching, then prefix &amp; semantic caches</h3>
+        <p>Start simple: if two requests ask the exact same thing with identical permissions, return the saved answer (<strong>Exact Cache</strong>). Below are all four cache layers from safest to riskiest:</p>
         <table>
           <thead><tr><th>Layer</th><th>How it works</th><th>Savings &amp; primary risk</th></tr></thead>
           <tbody>
-            <tr><td><strong>Prefix / Prompt Cache</strong></td><td>Provider reuses GPU attention KV states whenever the start of a request (<code>Tools → System → Static Docs</code>) matches byte-for-byte above ~1,024 tokens.</td><td>50–90% input discount + faster TTFT; changing 1 byte near the top busts everything downstream.</td></tr>
-            <tr><td><strong>Exact Response Cache</strong></td><td>SHA-256 hash of canonical request stored in Redis; skips the LLM completely on exact repeats.</td><td>100% cost saved, zero false matches; must include user ACLs &amp; doc hashes in the key.</td></tr>
-            <tr><td><strong>Retrieval Cache</strong></td><td>Caches query embedding vectors and top-k chunk IDs in Redis.</td><td>Skips embedding API + vector DB hops; purge namespaces when source documents change.</td></tr>
-            <tr><td><strong>Semantic Cache</strong></td><td>Embeds incoming question and serves prior answer if vector cosine similarity &gt; ~0.94.</td><td><strong>Dangerous without guards:</strong> opposite meanings score high similarity!</td></tr>
+            <tr><td><strong>1. Exact Response Cache</strong></td><td>SHA-256 hash of canonical request stored in Redis; skips the LLM completely on exact repeats.</td><td>100% cost saved, zero false matches; must include user ACLs &amp; doc hashes in the key.</td></tr>
+            <tr><td><strong>2. Retrieval Cache</strong></td><td>Caches query embedding vectors and top-k chunk IDs in Redis.</td><td>Skips embedding API + vector DB hops; purge namespaces when source documents change.</td></tr>
+            <tr><td><strong>3. Prefix / Prompt Cache</strong></td><td>Provider reuses GPU attention KV states whenever the start of a request (<code>Tools → System → Static Docs</code>) matches byte-for-byte above ~1,024 tokens.</td><td>50–90% input discount + faster TTFT; changing 1 byte near the top busts everything downstream.</td></tr>
+            <tr><td><strong>4. Semantic Cache</strong></td><td>Embeds incoming question and serves prior answer if vector cosine similarity &gt; ~0.94.</td><td><strong>Dangerous without guards:</strong> opposite meanings score high similarity!</td></tr>
           </tbody>
         </table>
         <div class="example-strip">
@@ -155,6 +140,23 @@ def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_h
           <li><strong>Versioned namespaces on updates:</strong> bumping <code>doc_hash</code> or <code>prompt_version</code> naturally invalidates stale entries instantly without waiting for TTL expiry.</li>
           <li><strong>Negation &amp; entity test suite:</strong> run adversarial pairs (<code>"cancel"</code> vs <code>"not cancel"</code>, <code>"order 1001"</code> vs <code>"order 1002"</code>) in CI before turning on semantic caching.</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Exact cache key includes tenant/ACL, model, prompt/schema versions, parameters, and doc fingerprints.</li>
+          <li>Prefix caching requires a byte-identical prefix; any early edit invalidates it.</li>
+          <li>Semantic caching is risky for negation, IDs, policy, permissions, and sensitive data.</li>
+          <li>Use batch/async APIs for offline work; map results by item ID.</li>
+          <li>Circuit breaker states: CLOSED → OPEN → HALF_OPEN; fallback only to evaluated models.</li>
+          <li>Bound retries; do not retry non-idempotent writes.</li>
+          <li>Audit stale hits, tenant isolation, and fallback quality.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Use ACL-isolated exact caching and byte-identical prefix caching for 50–90% savings; avoid naive semantic caching where negation or IDs flip meaning; push async jobs to 50%-off Batch APIs; and wrap providers in circuit breakers + evaluated fallback cascades.”
       </div>
 
       <div class="callout blue">

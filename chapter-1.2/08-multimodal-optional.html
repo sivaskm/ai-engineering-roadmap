@@ -23,9 +23,7 @@
         <span class="badge score-2">Importance 2/5 · optional</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Use Vision-Language Models only when charts, layout, or UI screenshots matter—otherwise local Markdown/OCR + text LLM saves 3–5&times; tokens. Control tile resolution, weigh chained STT&rarr;LLM&rarr;TTS against Realtime audio, and sanitize uploads.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> vision image tokens → upload safety &amp; extraction → audio pipelines → PDF/OCR cost traps.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -38,19 +36,6 @@
           <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>OCR + LLM pipelines</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
-      </div>
-
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Use multimodal only when layout, visuals, or audio truly carry meaning.</li>
-          <li>Image tokens depend on resolution/detail; use low detail for triage.</li>
-          <li>OCR + text LLM is often cheaper for clean text PDFs.</li>
-          <li>Use schemas with an abstain/unreadable flag for extraction.</li>
-          <li>Validate MIME, size, and EXIF; strip metadata; treat uploads as untrusted.</li>
-          <li>Audio: chained STT → LLM → TTS vs realtime speech-to-speech tradeoff.</li>
-          <li>Image/audio generation needs quotas, moderation, and provenance.</li>
-        </ul>
       </div>
 
       <h2 id="s1">1. Vision input: image encoding, token cost &amp; model support</h2>
@@ -128,6 +113,23 @@
           <li><strong>Scanned forms &amp; handwriting:</strong> run dedicated OCR (AWS Textract / Google Document AI) when layout is tabular or blurry, or pass tight page crops to a VLM.</li>
           <li><strong>Large slide decks &amp; engineering diagrams (ColPali):</strong> instead of fragile OCR that mangles charts, <strong>ColPali</strong> indexes every document page directly as an image using patch embeddings—retrieving only the top 2–3 relevant page screenshots to send to your VLM!</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Use multimodal only when layout, visuals, or audio truly carry meaning.</li>
+          <li>Image tokens depend on resolution/detail; use low detail for triage.</li>
+          <li>OCR + text LLM is often cheaper for clean text PDFs.</li>
+          <li>Use schemas with an abstain/unreadable flag for extraction.</li>
+          <li>Validate MIME, size, and EXIF; strip metadata; treat uploads as untrusted.</li>
+          <li>Audio: chained STT → LLM → TTS vs realtime speech-to-speech tradeoff.</li>
+          <li>Image/audio generation needs quotas, moderation, and provenance.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Use Vision-Language Models only when charts, layout, or UI screenshots matter—otherwise local Markdown/OCR + text LLM saves 3–5&times; tokens. Control tile resolution, weigh chained STT&rarr;LLM&rarr;TTS against Realtime audio, and sanitize uploads.”
       </div>
 
       <div class="callout blue">

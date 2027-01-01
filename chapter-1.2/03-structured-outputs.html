@@ -23,9 +23,7 @@
         <span class="badge score-4">Importance 4/5 · strong</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Replace prompt-only parsers with native strict structured outputs (CFG/FSM logit masking), place an <code>evidence_summary</code> field before decision enums so reasoning doesn't degrade, validate business rules with Pydantic, and measure syntactic + semantic accuracy separately.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> why plain JSON prompting fails → strict schema rules &amp; Pydantic → repair loops, partial streaming &amp; evals.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -42,23 +40,15 @@
         </div>
       </div>
 
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Native strict structured outputs beat prompt-only parsers.</li>
-          <li>Schema design: enums, required fields, nullable optionals, additionalProperties false.</li>
-          <li>Validate with Pydantic; syntax compliance and semantic accuracy are separate checks.</li>
-          <li>Repair loops are bounded; fail safely after one or two attempts.</li>
-          <li>Keep schemas shallow, static, and compatible with provider grammar limits.</li>
-          <li>Never persist or execute partial streamed JSON.</li>
-          <li>Version the schema and log schema_version.</li>
-        </ul>
-      </div>
-
       <h2 id="s1">1. JSON mode, <code>response_format</code> &amp; strict structured-output APIs</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">3.1</span> How constrained decoding guarantees valid schema</h3>
-        <p>Prompting alone asks the model nicely to output JSON, so it often adds <em>“Here is your JSON:”</em> or markdown fences. With <strong>Strict Structured Outputs</strong>, the inference server converts your JSON Schema into a state machine (CFG/FSM). Before sampling each token, any token that would violate the schema has its probability masked to zero (<code>-inf</code> logit)—making wrong keys or broken syntax mathematically impossible unless output hits <code>max_output_tokens</code>.</p>
+        <h3><span class="sub-num">3.1</span> From fragile prompting to guaranteed schema decoding</h3>
+        <p>When you simply ask an LLM <em>“Return JSON,”</em> it often wraps the answer in chatty text like <code>Here is your JSON:\n```json ... ```</code> or renames keys—crashing `json.loads()`. APIs solve this in three escalating tiers:</p>
+        <ul>
+          <li><strong>Tier 1 · Prompt hinting:</strong> reliable in quick tests, brittle in production because the model picks tokens freely.</li>
+          <li><strong>Tier 2 · JSON Mode (<code>json_object</code>):</strong> forces valid JSON syntax, but keys and enum values can still be invented or missing.</li>
+          <li><strong>Tier 3 · Strict Structured Outputs (Constrained Decoding):</strong> the inference server compiles your schema into a state machine once and masks every invalid next token to zero probability (<code>-inf</code> logit)—making wrong keys or broken syntax impossible unless output hits <code>max_output_tokens</code>.</li>
+        </ul>
         <div class="concept-diagram" role="img" aria-label="Diagram showing token-by-token constrained decoding masking invalid JSON tokens so only schema-valid keys and enum values can be picked.">
           <span class="concept-label">How strict decoding works at token time</span>
           <div class="flow-row">
@@ -195,6 +185,23 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
           <li><strong>Field-Level Semantic Accuracy:</strong> exact match on enums/booleans + meaning check on extracted strings against human labels.</li>
           <li><strong>Null/Abstention Precision:</strong> verify missing data stays <code>null</code> rather than invented defaults or guessed IDs.</li>
         </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Native strict structured outputs beat prompt-only parsers.</li>
+          <li>Schema design: enums, required fields, nullable optionals, additionalProperties false.</li>
+          <li>Validate with Pydantic; syntax compliance and semantic accuracy are separate checks.</li>
+          <li>Repair loops are bounded; fail safely after one or two attempts.</li>
+          <li>Keep schemas shallow, static, and compatible with provider grammar limits.</li>
+          <li>Never persist or execute partial streamed JSON.</li>
+          <li>Version the schema and log schema_version.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Replace prompt-only parsers with native strict structured outputs (CFG/FSM logit masking), place an <code>evidence_summary</code> field before decision enums so reasoning doesn't degrade, validate business rules with Pydantic, and measure syntactic + semantic accuracy separately.”
       </div>
 
       <div class="callout blue">

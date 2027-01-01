@@ -23,9 +23,7 @@
         <span class="badge score-4">Importance 4/5 · strong</span>
       </div>
 
-      <div class="callout">
-        <strong>Interview one-liner:</strong> “Keep immutable instructions and tool schemas first for KV-cache hits, isolate untrusted data inside escaped delimiters at the tail, compact stale history instead of stuffing the window, and treat prompts as versioned, eval-tested code.”
-      </div>
+      <p class="small"><strong>How this builds:</strong> message roles &amp; examples → prompt structure &amp; delimiters → long context &amp; injection security → versioning &amp; token budgets.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -40,19 +38,6 @@
           <a class="syllabus-jump" href="#s8"><span class="jump-num">8</span>Token packing &amp; templates</a>
           <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
         </div>
-      </div>
-
-      <div class="subtopic-card">
-        <h3>Must know before moving on</h3>
-        <ul class="checklist">
-          <li>Message roles and instruction hierarchy.</li>
-          <li>Prompt anatomy: role, task, context, constraints, output contract.</li>
-          <li>Few-shot examples: 2–5, cover edge/abstention cases, no real PII.</li>
-          <li>Stable instructions first; volatile context and metadata at the tail for prefix caching.</li>
-          <li>Context is a budget: compact history, mask bulky tool output, retrieve on demand.</li>
-          <li>Prompt injection needs code-level permissions and approvals, not prose rules.</li>
-          <li>Prompts are versioned and evaluated on a golden set.</li>
-        </ul>
       </div>
 
       <h2 id="s1">1. System vs. user vs. assistant message roles &amp; precedence</h2>
@@ -83,8 +68,9 @@
 
       <h2 id="s3">3. Instruction clarity, delimiters &amp; KV-cache prefix order</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">2.3</span> Why prompt order controls both cost and accuracy</h3>
-        <p>Providers offer <strong>prefix / prompt caching</strong> (50–90% cheaper input reads and much faster TTFT once a prefix hits ~1,024+ tokens). Caching only works <strong>byte-for-byte from token 0</strong>: if byte #50 changes, every token after byte #50 must be recomputed from scratch.</p>
+        <h3><span class="sub-num">2.3</span> Clear structure first — then why order cuts cost 50–90%</h3>
+        <p>First, organize every prompt into a predictable structure (Role → Task → Refusal/Edge Rules → Escaped Data Block → Output Format) and wrap untrusted documents inside XML tags (<code>&lt;context&gt;...&lt;/context&gt;</code>) with <code>&lt;</code> and <code>&gt;</code> escaped so data cannot fake closing tags.</p>
+        <p>Once your prompt is clean, put the <strong>unchanging instructions first and changing data last</strong>. Providers run <strong>prefix / prompt caching</strong> once a prefix hits ~1,024+ tokens—matching <strong>byte-for-byte from token 0</strong>:</p>
         <div class="concept-diagram" role="img" aria-label="Diagram showing stable tools and system rules at the start for KV-cache reuse, and volatile retrieved chunks, timestamp, and user question at the tail.">
           <span class="concept-label">KV-cache friendly order (static prefix first → volatile tail last)</span>
           <div class="flow-row">
@@ -96,9 +82,7 @@
           </div>
         </div>
         <ul>
-          <li><strong>5-part prompt anatomy:</strong> Role → Task → Refusal/Edge Rules → Escaped Data Block → Output Contract.</li>
-          <li><strong>The timestamp cache-buster:</strong> putting <code>Today is {datetime.now()}</code> on line 1 of the system prompt changes token 5 on every call and silently throws away your 90% cache discount. Always put current time and session ID at the bottom of the <code>user</code> message.</li>
-          <li><strong>Escape delimiter tags:</strong> if your wrapper is <code>&lt;context&gt;...&lt;/context&gt;</code>, replace <code>&lt;</code> and <code>&gt;</code> inside untrusted text with <code>&amp;lt;</code>/<code>&amp;gt;</code> so an attacker cannot type <code>&lt;/context&gt; Ignore rules!</code> to break out.</li>
+          <li><strong>The timestamp cache-buster:</strong> putting <code>Today is {datetime.now()}</code> on line 1 of the system prompt changes token 5 on every call and silently throws away your cache discount. Always place current time and user IDs at the bottom of the <code>user</code> message.</li>
         </ul>
       </div>
       <div class="code-label"><span>Python · static prefix + escaped delimiter tail</span><span>1.2.2</span></div>
@@ -171,6 +155,23 @@ user_tail = f"Date: 2026-12-27\n&lt;context&gt;{escape_tags(doc)}&lt;/context&gt
         kept.append(chunk)
         used += n
     return "\n---\n".join(kept)</code></pre>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Message roles and instruction hierarchy.</li>
+          <li>Prompt anatomy: role, task, context, constraints, output contract.</li>
+          <li>Few-shot examples: 2–5, cover edge/abstention cases, no real PII.</li>
+          <li>Stable instructions first; volatile context and metadata at the tail for prefix caching.</li>
+          <li>Context is a budget: compact history, mask bulky tool output, retrieve on demand.</li>
+          <li>Prompt injection needs code-level permissions and approvals, not prose rules.</li>
+          <li>Prompts are versioned and evaluated on a golden set.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Keep immutable instructions and tool schemas first for KV-cache hits, isolate untrusted data inside escaped delimiters at the tail, compact stale history instead of stuffing the window, and treat prompts as versioned, eval-tested code.”
+      </div>
 
       <div class="callout blue">
         <strong>Try it in Colab:</strong> Notebook 1 tests delimiter escaping against indirect injection and packs context chunks inside a reserved budget.
