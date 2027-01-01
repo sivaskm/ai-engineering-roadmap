@@ -179,11 +179,25 @@ print(response.candidates[0].finish_reason)</code></pre>
       </div>
 
       <div class="subtopic-card">
-        <h3><span class="sub-num">2.2</span> SDK, raw HTTP, and gateways</h3>
-        <p><strong>Official SDKs</strong> give typed responses, streaming helpers, structured-output support, and retry hooks. They are the right default for most applications.</p>
-        <p><strong>Raw HTTP</strong> is useful when you need an enterprise gateway, a private/vLLM endpoint, custom signing, proxy behavior, or provider features the SDK does not expose yet. The tradeoff is that you own parsing, error mapping, retries, and request-ID handling.</p>
-        <p><strong>An LLM gateway</strong> centralizes routing, budgets, keys, provider failover, and policy. It is attractive for multiple teams, but it can hide latency and error details if it is not observable.</p>
-        <div class="callout blue"><strong>Rule of thumb:</strong> start with the official SDK behind a thin adapter. Move to raw HTTP or a gateway only when a concrete requirement—custom auth, self-hosted inference, tenant routing, or cross-provider policy—justifies owning the plumbing.</div>
+        <h3><span class="sub-num">2.2</span> SDK, raw HTTP, and gateways (what each actually does)</h3>
+        <p>Under the hood, every LLM API is just a regular web request (an HTTP <code>POST</code> sending JSON and getting JSON back). You have three ways to talk to it:</p>
+        <ul>
+          <li><strong>1. Official SDK (<code>pip install openai</code>) — the default:</strong> the vendor's helper library writes that HTTP request for you. It attaches your API key, converts JSON into typed objects (<code>resp.output_text</code>), handles streaming events, and includes basic retries.</li>
+          <li><strong>2. Raw HTTP (using <code>httpx</code>, <code>requests</code>, or <code>fetch</code> directly):</strong> you send the <code>POST</code> request and headers yourself instead of importing the vendor SDK. People only do this when the SDK gets in the way—for example:
+            <ul>
+              <li>calling a company's internal <strong>private model server (like vLLM)</strong> or <strong>corporate proxy</strong> that requires custom company headers or security signing, or</li>
+              <li>using a brand-new beta API field before the SDK adds support for it, or</li>
+              <li>keeping a lightweight microservice free of vendor SDK dependencies.</li>
+            </ul>
+            <em>The catch:</em> without the SDK, you must write your own code to parse JSON dictionaries, inspect HTTP error codes (<code>429</code>/<code>5xx</code>), retry failed calls, and save vendor request-ID headers for debugging.
+          </li>
+          <li><strong>3. An LLM gateway (e.g., LiteLLM Proxy or an internal company router):</strong> one central server that all your apps call instead of calling OpenAI/Anthropic directly. It holds the API keys, enforces team spend limits, and switches providers if one goes down. <em>The catch:</em> it adds an extra network hop and can hide vendor error details if logs aren't forwarded.</li>
+        </ul>
+        <div class="example-strip">
+          <div><strong>With SDK (handled for you):</strong> <code>resp = client.responses.create(...)</code> — auth headers, JSON parsing, retries, and request IDs are built in.</div>
+          <div><strong>With Raw HTTP (you own the plumbing):</strong> <code>r = httpx.post(url, headers={"Authorization": ...}, json={...})</code> — you manually check <code>r.status_code</code>, retry, and parse <code>r.json()</code>.</div>
+        </div>
+        <div class="callout blue"><strong>Rule of thumb:</strong> start with the official SDK behind a thin adapter. Move to raw HTTP or a gateway only when a concrete requirement—custom auth/signing, self-hosted inference, tenant budgets, or multi-team routing—justifies it.</div>
       </div>
 
       <h2 id="s3">3. Streaming: useful for humans, risky for systems</h2>
