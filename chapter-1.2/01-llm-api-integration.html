@@ -63,7 +63,7 @@
 
         <div class="code-label"><span>Python · simplest complete API call</span><span>step 1</span></div>
         <pre><code>resp = client.responses.create(
-    model="gpt-4.1-mini",
+    model="gpt-5.4-mini",  # replace with your active model ID
     instructions="You are a concise AI tutor.",
     input="Explain RAG in two sentences.",
     max_output_tokens=120,
@@ -94,7 +94,7 @@ print(resp.usage)        # tokens billed</code></pre>
           <strong>Length is not completion.</strong> If generation stops because it reached the output-token limit, the last sentence or JSON object may be incomplete. Treat truncated structured output as an error and retry with a larger budget or a more concise format.
         </div>
 
-        <p><strong>Worked example.</strong> A claim assistant asks the model to extract a decision and citations. The response is valid JSON but has <code>finish_reason = "length"</code> and the final citation is cut off. The correct action is not to save a partial decision; it is to mark the result incomplete, request a shorter structured answer, or fall back to a safe “insufficient output” state.</p>
+        <p><strong>Worked example.</strong> A claim assistant asks the model to extract a decision and citations. The response is valid JSON, but has <code>status = "incomplete"</code> with <code>incomplete_details.reason = "max_output_tokens"</code> (or <code>finish_reason = "length"</code> on Chat Completions) and the final citation is cut off. Never save a partial decision—mark it incomplete, raise the token budget, or request a more concise output.</p>
       </div>
 
       <div class="subtopic-card">
@@ -371,7 +371,7 @@ async def process_batch(docs: list[str], limit: int = 20):
     client, sem = AsyncOpenAI(), asyncio.Semaphore(limit)
     async def one(doc: str):
         async with sem:
-            return await client.responses.create(model="gpt-4.1-mini", input=doc, timeout=15.0)
+            return await client.responses.create(model="gpt-5.4-mini", input=doc, timeout=15.0)
     return await asyncio.gather(*(one(d) for d in docs), return_exceptions=True)</code></pre>
       </div>
 

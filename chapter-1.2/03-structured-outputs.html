@@ -150,7 +150,7 @@ except ValidationError as err:
         <p>Streaming 200 JSON tokens lets the UI show live fields in 400ms instead of making users stare at a spinner for 4 seconds. The catch is that mid-stream text like <code>{"evidence": "Charged twice", "intent": "bill</code> crashes standard <code>json.loads()</code>.</p>
         <ul>
           <li><strong>How incremental parsers help:</strong> libraries like Rust-backed <code>jiter</code> (with <code>partial_mode="trailing-strings"</code>) auto-close open quotes and braces safely in memory so the UI renders fields as they stream in.</li>
-          <li><strong>Commit gate rule:</strong> never trigger a DB write, email, or tool action from partial JSON. Wait for stream completion (<code>finish_reason == "stop"</code>) and run full Pydantic validation before saving.</li>
+          <li><strong>Commit gate rule:</strong> never trigger a DB write, email, or tool action from partial JSON. Wait for clean stream completion (<code>status == "completed"</code> or <code>finish_reason == "stop"</code>) and run full Pydantic validation before saving.</li>
         </ul>
       </div>
       <div class="code-label"><span>Python · progressive partial JSON UI + strict commit gate</span><span>1.2.3</span></div>
@@ -169,7 +169,7 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
         <table>
           <thead><tr><th>Failure</th><th>Why it happens</th><th>Fix</th></tr></thead>
           <tbody>
-            <tr><td><strong>Truncation</strong></td><td><code>max_output_tokens</code> (or reasoning tokens) runs out mid-JSON, leaving unclosed braces.</td><td>Inspect <code>finish_reason == "length"</code>; raise budget or split extraction into smaller calls.</td></tr>
+            <tr><td><strong>Truncation</strong></td><td><code>max_output_tokens</code> (or reasoning tokens) runs out mid-JSON, leaving unclosed braces.</td><td>Inspect <code>status == "incomplete"</code> / <code>finish_reason == "length"</code>; raise budget or split extraction into smaller calls.</td></tr>
             <tr><td><strong>Trailing commas / fences</strong></td><td>Fallback or non-strict model added prose or markdown wrappers.</td><td>Use native strict mode; keep fence-stripper + 1 repair retry.</td></tr>
             <tr><td><strong>Schema drift</strong></td><td>Renamed a key in v2 while downstream queues still expect v1 payloads.</td><td>Tag every output with <code>schema_version</code> and prefer additive nullable fields.</td></tr>
           </tbody>
@@ -212,11 +212,11 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
       </div>
 
       <h2 id="qa">Interview questions</h2>
-      <h3>Company-reported questions (public sources)</h3>
-      <div class="callout blue"><strong>Source note:</strong> TCS from a public <a href="https://www.linkedin.com/posts/v-chandra-sekhar_tcs-asked-this-question-in-technical-round-activity-7473923835407273984-bqeD" target="_blank" rel="noopener">LinkedIn report</a>; Apple/Mistral from <a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>.</div>
+      <h3>Applied engineering scenarios &amp; public reports</h3>
+      <div class="callout blue"><strong>Source note:</strong> Apple and Mistral prompts compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>); scenario #1 reflects common production migration patterns.</div>
 
       <details class="qa">
-        <summary>1. LangChain StructuredOutputParser works in dev but fails in prod with fences, prose, and renamed keys. How do you fix it?<span class="qmeta">Reported at TCS · round 1</span></summary>
+        <summary>1. Prompt-based output parsers work in dev but fail in prod with fences, prose, and renamed keys. How do you fix it?<span class="qmeta">Production troubleshooting scenario</span></summary>
         <div class="answer"><ul>
           <li>Prompt parsers don't constrain decoding—replace with native strict structured outputs (OpenAI <code>responses.parse</code>, Anthropic <code>output_config.format</code>, Gemini <code>response_schema</code>).</li>
           <li>Keep Pydantic validation at the boundary, add a 1-attempt repair fallback for non-strict models, and alert on schema failures.</li>
@@ -267,7 +267,7 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
       <details class="qa">
         <summary>5. How do you stream structured JSON safely to a UI?</summary>
         <div class="answer"><ul>
-          <li>Parse partial chunks with <code>jiter</code>/partial-JSON parser for progressive display only; block writes until <code>finish_reason == "stop"</code> and Pydantic validation passes.</li>
+          <li>Parse partial chunks with <code>jiter</code>/partial-JSON parser for progressive display only; block writes until <code>status == "completed"</code> (or <code>finish_reason == "stop"</code>) and Pydantic validation passes.</li>
         </ul></div>
       </details>
 
@@ -281,7 +281,7 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
         </ul>
       </div>
 
-      <div class="callout warn"><strong>Common mistakes:</strong> using prompt-only parsers in production, recursive schemas in strict mode, ignoring <code>finish_reason == "length"</code>, and generating dynamic per-request schemas that defeat grammar caching.</div>
+      <div class="callout warn"><strong>Common mistakes:</strong> using prompt-only parsers in production, recursive schemas in strict mode, ignoring truncated completion status (<code>incomplete</code> / <code>length</code>), and generating dynamic per-request schemas that defeat grammar caching.</div>
 
       <div id="prevnext" class="prevnext"></div>
     </main>

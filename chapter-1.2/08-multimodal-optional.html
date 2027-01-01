@@ -45,7 +45,7 @@
         <ul>
           <li><strong>OpenAI <code>detail="low"</code> (85 tokens flat):</strong> resizes the whole image to a 512&times;512 thumbnail—fast and cheap for routing (“Is this a receipt or a selfie?”).</li>
           <li><strong>OpenAI <code>detail="high"</code> (<code>85 + 170 &times; tiles</code>):</strong> scales the image inside 2048&times;2048, shrinks the shorter side to 768px, then cuts it into 512&times;512px grid tiles. A 1080p screenshot becomes 6 tiles = <strong>1,105 tokens</strong> (needed for small chart numbers or receipt text).</li>
-          <li><strong>Anthropic Claude (<code>&approx; w &times; h / 750</code>):</strong> prices proportionally by total pixel area (~28&times;28px patches), so a 1080p screenshot costs roughly <strong>2,765 tokens</strong>.</li>
+          <li><strong>Anthropic Claude (<code>&approx; w &times; h / 750</code>, downscaled first):</strong> on standard tiers, Claude proportionally downscales images above <code>1,568px</code> or ~1.15MP before dividing into 28&times;28px patches—capping a standard 1080p or 4K image around <strong>~1,500–1,600 tokens</strong> (newer high-res tiers allow up to 2,576px / 4,784 tokens).</li>
         </ul>
       </div>
 
@@ -61,7 +61,7 @@
       </div>
       <div class="code-label"><span>Python · image input + schema with unreadable abstention</span><span>1.2.8</span></div>
       <pre><code>resp = client.responses.parse(
-    model="gpt-4.1-mini",
+    model="gpt-5.4-mini",
     input=[{"role": "user", "content": [
         {"type": "input_text", "text": "Extract invoice ID and total, or mark unreadable."},
         {"type": "input_image", "image_url": signed_png_url, "detail": "high"},
@@ -162,7 +162,7 @@
       <div class="quiz">
         <h3>Quick revision</h3>
         <ul>
-          <li><strong>Vision tokens:</strong> OpenAI <code>low</code> = 85 tok, <code>high</code> = 85 + 170/tile; Anthropic &approx; <code>w&times;h / 750</code>.</li>
+          <li><strong>Vision tokens:</strong> OpenAI <code>low</code> = 85 tok, <code>high</code> = 85 + 170/tile; Anthropic downscales standard inputs (&le;1,568px / ~1.15MP) &approx; <code>w&times;h / 750</code>.</li>
           <li><strong>PDF rule:</strong> local Markdown/OCR for text PDFs; VLM / ColPali only when visuals carry meaning.</li>
           <li><strong>Audio/Image output:</strong> chained vs. Realtime tradeoff; enforce strict quotas and moderation.</li>
         </ul>

@@ -135,7 +135,7 @@
         <ul>
           <li><strong>Cost-per-request / cost-per-DAU spikes:</strong> catches accidental prompt bloat, model swaps, or client retry storms within minutes.</li>
           <li><strong>Prefix cache-hit rate drops:</strong> signals accidental prefix invalidation destroying your 90% input savings.</li>
-          <li><strong>Truncation &amp; reasoning spikes:</strong> alert when <code>finish_reason == "length"</code> or <code>reasoning_tokens</code> surges right after a deployment.</li>
+          <li><strong>Truncation &amp; reasoning spikes:</strong> alert when <code>status == "incomplete"</code> (<code>finish_reason == "length"</code>) or <code>reasoning_tokens</code> surges right after a deployment.</li>
         </ul>
       </div>
 

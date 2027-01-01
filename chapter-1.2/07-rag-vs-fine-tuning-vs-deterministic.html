@@ -48,7 +48,7 @@
           <div class="flow-row">
             <div class="flow-box"><strong>1. Deterministic code</strong><span>Math, rules, RBAC</span></div>
             <div class="flow-arrow" aria-hidden="true">→</div>
-            <div class="flow-box"><strong>2. Prompt + cache</strong><span>Small static docs (&lt;80K tok)</span></div>
+            <div class="flow-box"><strong>2. Prompt + cache</strong><span>Small static docs (&lt;~80K rule of thumb)</span></div>
             <div class="flow-arrow" aria-hidden="true">→</div>
             <div class="flow-box"><strong>3. RAG</strong><span>Fresh, private, cited, ACLs</span></div>
             <div class="flow-arrow" aria-hidden="true">→</div>
@@ -59,7 +59,7 @@
           <thead><tr><th>Concrete task</th><th>Best tier</th><th>Why</th></tr></thead>
           <tbody>
             <tr><td>Compute refund tax &amp; enforce $200 approval cap</td><td><strong>Deterministic code</strong></td><td>Zero hallucination tolerance, sub-1ms speed, exact unit tests.</td></tr>
-            <tr><td>Answer Q&amp;A over a static 40-page API handbook</td><td><strong>Prompt / Long-Context + Cache</strong></td><td>Fits in context (&lt;80K tok) with 90% cache discount—zero vector DB infra needed.</td></tr>
+            <tr><td>Answer Q&amp;A over a static 40-page API handbook</td><td><strong>Prompt / Long-Context + Cache</strong></td><td>Fits comfortably in context (&lt;~80K rule of thumb) with cache discounts—zero vector DB infra needed.</td></tr>
             <tr><td>Search 100K internal Confluence docs per user role</td><td><strong>RAG (ACL-filtered)</strong></td><td>Docs change hourly, require page citations, and HR files must hide from interns.</td></tr>
             <tr><td>Convert English to internal SQL at 5M req/month</td><td><strong>Fine-tuning / distillation</strong></td><td>Repeatable strict dialect; shrinks a 3K-token prompt into a cheap 8B/mini model.</td></tr>
           </tbody>
@@ -160,13 +160,13 @@ cited = [cid for cid in draft.citations if cid in valid_ids]  # strip hallucinat
 
       <h2 id="qa">Interview questions</h2>
       <h3>Company-reported questions (public sources)</h3>
-      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>; Capgemini <a href="https://www.jointaro.com/interviews/companies/capgemini/experiences/genai-engineer-india-april-17-2026-no-offer-neutral-ff22cc5b/" target="_blank" rel="noopener">candidate report</a>).</div>
+      <div class="callout blue"><strong>Source note:</strong> compiled from public interview reports (<a href="https://github.com/pallavi-shekhar/ai-engineering-interview-questions-company-wise" target="_blank" rel="noopener">company-wise compilation</a>). Treat company labels as reported signals, not official banks.</div>
 
       <details class="qa">
         <summary>1. Prompting, RAG or fine-tuning: give me your decision framework with cost and latency attached.<span class="qmeta">Reported at OpenAI / Mistral / Cohere / Microsoft / Databricks / Glean</span></summary>
         <div class="answer"><ul>
           <li><strong>Deterministic:</strong> &lt;1ms, $0 inference—math, RBAC, exact rules.</li>
-          <li><strong>Prompting / Long-context + prefix cache:</strong> zero infra, 90% cache discount on static &lt;80K docs.</li>
+          <li><strong>Prompting / Long-context + prefix cache:</strong> zero infra, discounted reads on small static corpora (&lt;~80K token heuristic).</li>
           <li><strong>RAG:</strong> +100–300ms retrieval/rerank—fresh/private facts, citations, ACLs, deletion.</li>
           <li><strong>Fine-tuning / distillation:</strong> high data/eval upfront cost—pays back at scale via shorter prompts and small-model latency.</li>
         </ul></div>
@@ -203,7 +203,7 @@ cited = [cid for cid in draft.citations if cid in valid_ids]  # strip hallucinat
       <details class="qa">
         <summary>1. When is long-context prompting (CAG) better than RAG?</summary>
         <div class="answer"><ul>
-          <li>When corpus is small (&lt;80K tokens), static, lacks per-user ACLs, and needs holistic whole-doc reasoning—especially paired with 90%-off prefix caching.</li>
+          <li>When corpus is small (&lt;~80K tokens heuristic), static, lacks per-user ACLs, and needs holistic whole-doc reasoning—especially paired with prefix caching.</li>
         </ul></div>
       </details>
       <details class="qa">
