@@ -1,4 +1,4 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -19,12 +19,12 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Framework shortcuts <span class="small">(optional)</span></h1>
-      <p class="lede">AI libraries accelerate specific layersâ€”routing, Pydantic validation retries, document connectors, or durable agent stateâ€”but hiding simple HTTP calls behind heavy abstractions makes prompts, caching, and latency harder to debug.</p>
+      <p class="lede">AI libraries accelerate specific layers—routing, Pydantic validation retries, document connectors, or durable agent state—but hiding simple HTTP calls behind heavy abstractions makes prompts, caching, and latency harder to debug.</p>
       <div class="meta-row">
-        <span class="badge score-2">Importance 2/5 Â· optional</span>
+        <span class="badge score-2">Importance 2/5 · optional</span>
       </div>
 
-      <p class="small"><strong>How this builds:</strong> orchestration (LangGraph/LlamaIndex) â†’ validation &amp; routing (Instructor/Outlines/LiteLLM) â†’ isolating frameworks behind your own interface.</p>
+      <p class="small"><strong>How this builds:</strong> orchestration (LangGraph/LlamaIndex) → validation &amp; routing (Instructor/Outlines/LiteLLM) → isolating frameworks behind your own interface.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -42,7 +42,7 @@
       <h2 id="s1">1. LangChain abstractions: chains, agents &amp; retrievers</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">9.1</span> What LangChain vs. LangGraph actually do</h3>
-        <p>Early LLM engineers reached for LangChain to chain prompts together (`LCEL`). For basic 2â€“3 step API calls, plain Python functions are shorter and easier to traceâ€”where the ecosystem actually shines is <strong>LangGraph</strong>:</p>
+        <p>Early LLM engineers reached for LangChain to chain prompts together (`LCEL`). For basic 2–3 step API calls, plain Python functions are shorter and easier to trace—where the ecosystem actually shines is <strong>LangGraph</strong>:</p>
         <ul>
           <li><strong>LangGraph durable checkpointing:</strong> models an agent as a graph whose state is snapshotted to Postgres/SQLite after every step (keyed by <code>thread_id</code>). If an agent pauses overnight waiting for a human refund approval or crashes mid-run, it resumes cleanly from the exact saved node.</li>
           <li><strong>Where abstractions leak:</strong> wrappers like <code>.with_structured_output()</code> can silently fall back from strict schema enforcement to fragile text prompting when you swap models unless you inspect the underlying wire requests.</li>
@@ -54,7 +54,7 @@
         <h3><span class="sub-num">9.2</span> Document-centric RAG abstractions</h3>
         <p>LlamaIndex specializes in loading messy enterprise sources (Notion, Google Drive, SharePoint, complex PDFs) and splitting them into linked hierarchical chunks (<strong>Node Parsers</strong>, e.g., matching a tiny 128-token child sentence while returning its full 1,024-token parent paragraph).</p>
         <ul>
-          <li><strong>Pitfalls to watch:</strong> default query engines bundle multi-step synthesis prompts behind the scenes that bloat tokens and confuse debuggingâ€”always inspect exact chunks and prompts sent to the model.</li>
+          <li><strong>Pitfalls to watch:</strong> default query engines bundle multi-step synthesis prompts behind the scenes that bloat tokens and confuse debugging—always inspect exact chunks and prompts sent to the model.</li>
         </ul>
       </div>
 
@@ -64,14 +64,14 @@
         <p>Both libraries output Pydantic models, but they operate at completely different places in the stack:</p>
         <div class="example-strip">
           <div><strong>Instructor (hosted APIs):</strong> wraps OpenAI/Anthropic calls, catches Pydantic <code>ValidationError</code>s in Python, and re-prompts the LLM with the error traceback to self-correct. Watch high <code>max_retries</code> multiplying latency and spend!</div>
-          <div><strong>Outlines (self-hosted vLLM / SGLang):</strong> compiles JSON Schemas/regexes directly into finite-state machine logit masks inside your own GPU engineâ€”guaranteeing syntax in 1 pass, provided schemas are static so compiled grammars stay cached!</div>
+          <div><strong>Outlines (self-hosted vLLM / SGLang):</strong> compiles JSON Schemas/regexes directly into finite-state machine logit masks inside your own GPU engine—guaranteeing syntax in 1 pass, provided schemas are static so compiled grammars stay cached!</div>
         </div>
       </div>
 
       <h2 id="s4">4. LiteLLM for unified multi-provider routing</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">9.4</span> One proxy &amp; SDK across 100+ providers</h3>
-        <p>LiteLLM acts as a universal translation layer: your code speaks one OpenAI-style client interface, while LiteLLM translates to Anthropic, Gemini, Bedrock, or local vLLMâ€”plus built-in fallback cascades, virtual API keys, and per-team spend caps.</p>
+        <p>LiteLLM acts as a universal translation layer: your code speaks one OpenAI-style client interface, while LiteLLM translates to Anthropic, Gemini, Bedrock, or local vLLM—plus built-in fallback cascades, virtual API keys, and per-team spend caps.</p>
         <ul>
           <li><strong>Caveats:</strong> brand-new provider parameters (like Anthropic <code>cache_control</code> blocks or OpenAI Responses typed items) can lag behind native SDKs, and misconfigured proxy timeouts silently abort slow reasoning generations.</li>
         </ul>
@@ -84,13 +84,13 @@
         <table>
           <thead><tr><th>Use Plain SDK + Pydantic</th><th>Use a Focused Library / Framework</th></tr></thead>
           <tbody>
-            <tr><td>Single extractions, chat, or bounded 3â€“5 step tool loops</td><td>Multi-hour durable HITL pause/resume graphs (<strong>LangGraph</strong>)</td></tr>
+            <tr><td>Single extractions, chat, or bounded 3–5 step tool loops</td><td>Multi-hour durable HITL pause/resume graphs (<strong>LangGraph</strong>)</td></tr>
             <tr><td>Byte-exact KV-prefix caching and custom HTTP pools</td><td>Multi-provider virtual-key governance &amp; routing (<strong>LiteLLM</strong>)</td></tr>
             <tr><td>Strict p95 latency and transparent logs</td><td>Complex enterprise file connectors &amp; parent-child chunking (<strong>LlamaIndex</strong>)</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="code-label"><span>Python Â· thin Protocol boundary isolating frameworks</span><span>1.2.9</span></div>
+      <div class="code-label"><span>Python · thin Protocol boundary isolating frameworks</span><span>1.2.9</span></div>
       <pre><code>class LLMGateway(Protocol):
     def extract_invoice(self, text: str) -&gt; InvoiceExtract: ...
 
@@ -103,9 +103,9 @@ class InvoiceService:
         <h3><span class="sub-num">9.6</span> Four survival rules</h3>
         <ul>
           <li><strong>Inspect wire payloads:</strong> log the exact JSON sent to providers; framework default templates often prepend dynamic wrapper text that breaks prefix caching.</li>
-          <li><strong>Pin dependency versions:</strong> agent frameworks refactor rapidly across minor releasesâ€”never float major versions in production.</li>
+          <li><strong>Pin dependency versions:</strong> agent frameworks refactor rapidly across minor releases—never float major versions in production.</li>
           <li><strong>Own security outside the framework:</strong> tenant RBAC checks, idempotency keys, and PII redaction belong in your backend code.</li>
-          <li><strong>Keep evals framework-agnostic:</strong> test golden inputs â†’ typed outputs across your <code>LLMGateway</code> so swapping libraries never invalidates benchmarks.</li>
+          <li><strong>Keep evals framework-agnostic:</strong> test golden inputs → typed outputs across your <code>LLMGateway</code> so swapping libraries never invalidates benchmarks.</li>
         </ul>
       </div>
 
@@ -122,7 +122,7 @@ class InvoiceService:
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> â€œDefault to plain provider SDKs + Pydantic behind a thin internal protocol so prefix caching, timeouts, and retries stay transparent. Adopt LiteLLM for unified routing, Outlines for self-hosted grammar decoding, or LangGraph only when durable checkpointed state justifies the coupling.â€
+        <strong>Interview one-liner:</strong> “Default to plain provider SDKs + Pydantic behind a thin internal protocol so prefix caching, timeouts, and retries stay transparent. Adopt LiteLLM for unified routing, Outlines for self-hosted grammar decoding, or LangGraph only when durable checkpointed state justifies the coupling.”
       </div>
 
       <div class="callout blue">
@@ -167,7 +167,7 @@ class InvoiceService:
       <div id="prevnext" class="prevnext"></div>
     </main>
   </div>
-  <footer class="footer">Chapter 1.2 Â· 1.2.9 Framework shortcuts (optional)</footer>
+  <footer class="footer">Chapter 1.2 · 1.2.9 Framework shortcuts (optional)</footer>
   <script src="../shared/site-core.js"></script>
   <script src="../shared/highlighter.js"></script>
   <script src="../shared/chapter-nav.js"></script>
