@@ -14,6 +14,7 @@ window.registerRoadmapPhase({
       "importance": 5,
       "summary": "Turn one existing LLM/RAG feature into a real service: typed, tested, observable, and containerized.",
       "evidence": "Python, FastAPI, REST APIs, testing, and Docker are baseline expectations for production AI engineers.",
+      "blogUrl": "../chapter-1.1/index.html",
       "courseSequence": "Main 1 first for FastAPI/API. Main 2 second for Docker. Do both. Do not start Docker until the API service runs locally and has tests.",
       "courses": [
         {
@@ -83,6 +84,8 @@ window.registerRoadmapPhase({
           "name": "Python + FastAPI typed endpoints",
           "score": 5,
           "decision": "Do first",
+          "blogUrl": "../chapter-1.1/01-fastapi-typed-endpoints.html",
+          "notebookUrl": "../chapter-1.1/colabs/01_fastapi_pydantic_foundations.ipynb",
           "subtopics": [
             "Understand type hints, generics, and TypedDict patterns",
             "Build a CRUD FastAPI app with path, query, and body params",
@@ -98,6 +101,8 @@ window.registerRoadmapPhase({
           "name": "Pydantic / request-response validation",
           "score": 5,
           "decision": "Do first",
+          "blogUrl": "../chapter-1.1/02-pydantic-validation.html",
+          "notebookUrl": "../chapter-1.1/colabs/01_fastapi_pydantic_foundations.ipynb",
           "subtopics": [
             "Master Pydantic v2 models, fields, and validators",
             "Validate nested models, unions, and discriminated unions",
@@ -113,6 +118,8 @@ window.registerRoadmapPhase({
           "name": "Unit and integration tests",
           "score": 4,
           "decision": "Do after 5s",
+          "blogUrl": "../chapter-1.1/03-unit-integration-tests.html",
+          "notebookUrl": "../chapter-1.1/colabs/02_testing_fastapi_and_llm_mocks.ipynb",
           "subtopics": [
             "Write pytest unit tests for services and validators",
             "Mock LLM and vector calls with respx or monkeypatch",
@@ -128,6 +135,8 @@ window.registerRoadmapPhase({
           "name": "Async, streaming, timeouts",
           "score": 4,
           "decision": "Do after 5s",
+          "blogUrl": "../chapter-1.1/04-async-streaming-timeouts.html",
+          "notebookUrl": "../chapter-1.1/colabs/03_async_streaming_retries_ratelimit.ipynb",
           "subtopics": [
             "Understand coroutines, tasks, and the event loop",
             "Stream LLM tokens via SSE or chunked responses",
@@ -143,6 +152,8 @@ window.registerRoadmapPhase({
           "name": "Error handling, retries, rate limiting",
           "score": 4,
           "decision": "Do after 5s",
+          "blogUrl": "../chapter-1.1/05-errors-retries-ratelimits.html",
+          "notebookUrl": "../chapter-1.1/colabs/03_async_streaming_retries_ratelimit.ipynb",
           "subtopics": [
             "Design a typed exception hierarchy and global handlers",
             "Map provider errors to stable HTTP responses",
@@ -158,6 +169,8 @@ window.registerRoadmapPhase({
           "name": "API keys and secrets handling",
           "score": 4,
           "decision": "Do after 5s",
+          "blogUrl": "../chapter-1.1/06-api-keys-secrets.html",
+          "notebookUrl": "../chapter-1.1/colabs/04_secrets_logging_and_docker_configs.ipynb",
           "subtopics": [
             "Separate secrets from code using env vars and .env",
             "Use a secrets manager (AWS/GCP/Vault) in production",
@@ -172,6 +185,8 @@ window.registerRoadmapPhase({
           "name": "Structured logs with request IDs",
           "score": 4,
           "decision": "Do after 5s",
+          "blogUrl": "../chapter-1.1/07-structured-logs-request-ids.html",
+          "notebookUrl": "../chapter-1.1/colabs/04_secrets_logging_and_docker_configs.ipynb",
           "subtopics": [
             "Understand structured logging and log levels",
             "Add correlation and request-ID middleware",
@@ -187,6 +202,8 @@ window.registerRoadmapPhase({
           "name": "Docker images, Compose, containers",
           "score": 4,
           "decision": "Do after 5s",
+          "blogUrl": "../chapter-1.1/08-docker-compose-containers.html",
+          "notebookUrl": "../chapter-1.1/colabs/04_secrets_logging_and_docker_configs.ipynb",
           "subtopics": [
             "Write a multi-stage Dockerfile for FastAPI",
             "Pin base images and run as non-root",
@@ -202,6 +219,8 @@ window.registerRoadmapPhase({
           "name": "Deep asyncio / event-loop internals",
           "score": 2,
           "decision": "Optional",
+          "blogUrl": "../chapter-1.1/09-deep-asyncio-internals.html",
+          "notebookUrl": "../chapter-1.1/colabs/05_asyncio_internals_and_k8s_optional.ipynb",
           "subtopics": [
             "Understand event loop, tasks, and awaitables",
             "Recognize blocking calls that stall the loop",
@@ -216,6 +235,8 @@ window.registerRoadmapPhase({
           "name": "Microservices and Kubernetes at this stage",
           "score": 1,
           "decision": "Skip for now",
+          "blogUrl": "../chapter-1.1/10-microservices-kubernetes-optional.html",
+          "notebookUrl": "../chapter-1.1/colabs/05_asyncio_internals_and_k8s_optional.ipynb",
           "subtopics": [
             "Recognize when a modular monolith is the right call",
             "Learn pods, services, deployments, and ingress basics",

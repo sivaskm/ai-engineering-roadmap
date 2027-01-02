@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.8 Docker Images, Compose &amp; Containers | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="08">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.8</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Docker images, Compose, containers</h1>
+      <p class="lede">Don't containerize until your FastAPI service runs locally and passes tests. Once it does, Docker packages the exact Python runtime, dependencies, non-root user, healthchecks, and database/vector-store stack so it runs identically on your laptop and in production.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> why multi-stage builds → pinning images &amp; non-root user → layer caching → Compose stack (API + DB/vector) → safe container secrets → healthchecks &amp; graceful <code>SIGTERM</code>.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Multi-stage Dockerfile</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Pinning &amp; non-root user</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Layer caching &amp; image size</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Compose + DB &amp; vector store</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Container secrets safely</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Healthchecks &amp; SIGTERM</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Zero-downtime rebuilds</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Writing a multi-stage Dockerfile for FastAPI</h2>
+
+      <div class="concept-diagram" role="img" aria-label="Multi-stage build: Stage 1 builder compiles Python packages inside a venv; Stage 2 runtime copies only the venv and app code under a non-root user.">
+        <span class="concept-label">Multi-stage Docker build (keep compilers out of production)</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>Stage 1 · Builder</strong><span><code>build-essential</code> + <code>uv</code>/<code>pip</code> installs deps into <code>/app/.venv</code></span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>COPY artifacts only</strong><span>Copy <code>/app/.venv</code> &amp; <code>app/</code>; leave C compilers behind</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>Stage 2 · Runtime</strong><span>Slim base + non-root <code>appuser</code> + exec-form <code>CMD</code></span></div>
+        </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.1</span> Production FastAPI Dockerfile</h3>
+        <div class="code-label"><span>Dockerfile · Multi-stage, non-root, uv, healthcheck &amp; exec-form SIGTERM</span><span>production</span></div>
+        <pre><code># Stage 1: Builder
+FROM python:3.12-slim-bookworm AS builder
+COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /bin/uv
+WORKDIR /build
+COPY pyproject.toml uv.lock ./
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-install-project
+COPY app ./app
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --no-editable
+
+# Stage 2: Runtime
+FROM python:3.12-slim-bookworm AS runtime
+RUN groupadd -g 10001 appgroup &amp;&amp; useradd -u 10001 -g appgroup -m -s /bin/false appuser
+WORKDIR /app
+ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
+COPY --from=builder --chown=appuser:appgroup /build/app /app/app
+USER appuser
+EXPOSE 8000
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--timeout-graceful-shutdown", "30"]</code></pre>
+      </div>
+
+      <h2 id="s2">2. Pinning base images &amp; running as non-root</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.2</span> Reproducibility &amp; least privilege</h3>
+        <ul>
+          <li><strong>Never ship <code>:latest</code>:</strong> pin OS + Python minor tag (<code>python:3.12-slim-bookworm</code>) or SHA256 digest so a surprise Python 3.13/Debian bump doesn't break C-extension wheels mid-deploy.</li>
+          <li><strong>Why non-root matters:</strong> containers default to UID <code>0</code> (root). Adding <code>useradd -u 10001 ...</code> and <code>USER appuser</code> limits damage if a dependency has a remote-code vulnerability.</li>
+        </ul>
+      </div>
+
+      <h2 id="s3">3. Optimizing layer caching &amp; image size</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.3</span> Copy dependencies BEFORE source code</h3>
+        <ul>
+          <li><strong>Layer order rule:</strong> Docker invalidates every layer below a changed file. Copy <code>pyproject.toml</code> / <code>uv.lock</code> (or <code>requirements.txt</code>) and install dependencies <em>first</em>; copy <code>app/</code> <em>after</em> so editing 1 Python line takes 1 second instead of reinstalling 40 packages!</li>
+          <li><strong>Always add a <code>.dockerignore</code>:</strong> exclude <code>.git</code>, <code>.venv</code>, <code>__pycache__</code>, <code>.env</code>, and notebooks so secrets aren't sent in the build context and builds stay fast.</li>
+          <li><strong><code>slim</code> vs <code>alpine</code> for Python AI:</strong> prefer <code>python:3.12-slim-bookworm</code> (glibc) over Alpine (musl)—NumPy, Pydantic, PyTorch, and vector extensions publish prebuilt manylinux wheels for glibc, avoiding 15-minute C compilations.</li>
+        </ul>
+      </div>
+
+      <h2 id="s4">4. Composing app + database &amp; vector store</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.4</span> Local multi-service stack in <code>compose.yaml</code></h3>
+        <div class="code-label"><span>YAML · Compose FastAPI + pgvector + Redis with healthcheck ordering</span><span>compose.yaml</span></div>
+        <pre><code>services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 5s
+      retries: 5
+  api:
+    build: .
+    ports: ["8000:8000"]
+    env_file: [.env]
+    depends_on:
+      db: { condition: service_healthy }
+volumes:
+  pgdata:</code></pre>
+        <p class="small"><code>depends_on: condition: service_healthy</code> prevents FastAPI from crashing on boot while Postgres is still initializing its socket.</p>
+      </div>
+
+      <h2 id="s5">5. Passing secrets &amp; env safely into containers</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.5</span> Image layers are permanent; runtime env/mounts are ephemeral</h3>
+        <div class="example-strip">
+          <div><strong>Safe at runtime:</strong> pass secrets via Compose <code>secrets:</code> (mounted at <code>/run/secrets/...</code>), runtime <code>env_file</code>, or cloud task definitions—never committed into the image.</div>
+          <div class="bad"><strong>Permanent leak:</strong> writing <code>ENV OPENAI_API_KEY=sk-...</code> or copying <code>.env</code> inside the <code>Dockerfile</code> stores the key in image history (`docker history`) forever.</div>
+        </div>
+      </div>
+
+      <h2 id="s6">6. Healthchecks &amp; graceful shutdown (<code>SIGTERM</code>)</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.6</span> Why shell-form <code>CMD</code> drops live user streams</h3>
+        <ul>
+          <li><strong>Exec form vs. shell form:</strong> always write <code>CMD ["uvicorn", ...]</code> (JSON array), NOT <code>CMD uvicorn ...</code>. Shell form wraps Uvicorn inside <code>/bin/sh -c</code>, which does <em>not</em> forward <code>SIGTERM</code> to Python—causing Docker/Kubernetes to wait 10–30s and hard-kill mid-flight requests!</li>
+          <li><strong>Graceful drain:</strong> pair exec-form <code>CMD</code> with <code>--timeout-graceful-shutdown 30</code> so Uvicorn stops accepting new connections on <code>SIGTERM</code> while finishing active streams cleanly.</li>
+        </ul>
+      </div>
+
+      <h2 id="s7">7. Rebuilding &amp; restarting safely with zero-downtime</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">8.7</span> Rolling replacements over in-place kills</h3>
+        <ul>
+          <li>Single-container `docker compose up -d --build` briefly drops connections during swap; in production use rolling deployments (ECS/Kubernetes/Caddy/Traefik health-checked blue-green) where the new container passes its <code>/health</code> check <em>before</em> old traffic drains via <code>SIGTERM</code>.</li>
+          <li>Separate DB migrations (run as a pre-deploy step using backward-compatible schema changes) from app startup replicas.</li>
+        </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Use multi-stage builds so compilers and caches stay out of the final runtime image.</li>
+          <li>Pin base tags (`slim-bookworm`) and run under a dedicated non-root user (`appuser`).</li>
+          <li>Copy dependency manifests before app code + maintain a strict `.dockerignore`.</li>
+          <li>Never bake secrets with `ARG`/`ENV` or `COPY .env` in Dockerfiles.</li>
+          <li>Use exec-form `CMD ["uvicorn", ...]` + `--timeout-graceful-shutdown` + `HEALTHCHECK`.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “I build FastAPI with a pinned <code>python:3.12-slim</code> multi-stage Dockerfile: dependency files copied first for layer caching, a dedicated non-root user in the lean runtime stage, secrets passed only at runtime, an inline Python <code>HEALTHCHECK</code>, and exec-form <code>CMD</code> with graceful shutdown so <code>SIGTERM</code> drains active streams cleanly.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/04_secrets_logging_and_docker_configs.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 4</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. Write a production Dockerfile for a Python FastAPI service. What makes it small, secure, and fast to rebuild?<span class="qmeta">Common FAANG screen</span></summary>
+        <div class="answer">
+          <p><strong>Small:</strong> multi-stage build on <code>python:3.12-slim-bookworm</code> leaving compilers (`build-essential`) in the builder stage and copying only `.venv` + app code, plus `.dockerignore` and `PYTHONDONTWRITEBYTECODE=1`. <strong>Secure:</strong> pinned tags/digests, non-root `USER appuser` (UID 10001), zero secrets baked into layers. <strong>Fast rebuilds:</strong> copy `pyproject.toml`/`uv.lock` (or `requirements.txt`) before source code and cache package manager downloads. <strong>Reliable shutdown:</strong> exec-form `CMD ["uvicorn", ..., "--timeout-graceful-shutdown", "30"]` plus `HEALTHCHECK`.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. Why use python:3.12-slim instead of Alpine for Python AI/ML backends?</summary>
+        <div class="answer">
+          <p>Alpine uses <code>musl libc</code> rather than standard <code>glibc</code>. Many Python packages (Pydantic, cryptography, numpy, torch, vector clients) ship prebuilt glibc manylinux wheels; on Alpine they often fall back to slow from-source C/Rust compilation or subtle DNS/allocator quirks.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. What happens if you write CMD uvicorn app.main:app instead of exec-form CMD ["uvicorn", ...]?</summary>
+        <div class="answer">
+          <p>Docker runs shell form via <code>/bin/sh -c</code> as PID 1, which commonly doesn't forward <code>SIGTERM</code> to child processes. In-flight requests get abruptly killed by <code>SIGKILL</code> after the grace timeout instead of draining cleanly.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Build:</strong> multi-stage <code>slim-bookworm</code>; deps before code; strict <code>.dockerignore</code>.</li>
+          <li><strong>Security:</strong> non-root UID, pinned tags, runtime secrets only.</li>
+          <li><strong>Lifecycle:</strong> <code>HEALTHCHECK</code> + exec-form <code>CMD</code> + graceful shutdown; Compose <code>service_healthy</code>.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> putting <code>COPY . .</code> before <code>pip/uv install</code> (breaking cache), using <code>python:latest</code> or root user, baking <code>.env</code> into image layers, and using shell-form <code>CMD</code> that breaks <code>SIGTERM</code> draining.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.8 Docker images, Compose, containers</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

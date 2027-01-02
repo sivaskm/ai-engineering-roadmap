@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -19,12 +19,12 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Structured outputs &amp; JSON schema validation</h1>
-      <p class="lede">Backend code cannot consume free-form English reliably—it needs typed JSON contracts. Modern APIs enforce schemas during token generation via constrained decoding, while Pydantic checks business rules at your boundary.</p>
+      <p class="lede">Backend code cannot consume free-form English reliablyâ€”it needs typed JSON contracts. Modern APIs enforce schemas during token generation via constrained decoding, while Pydantic checks business rules at your boundary.</p>
       <div class="meta-row">
-        <span class="badge score-4">Importance 4/5 · strong</span>
+        <span class="badge score-4">Importance 4/5 Â· strong</span>
       </div>
 
-      <p class="small"><strong>How this builds:</strong> why plain JSON prompting fails → strict schema rules &amp; Pydantic → repair loops, partial streaming &amp; evals.</p>
+      <p class="small"><strong>How this builds:</strong> why plain JSON prompting fails â†’ strict schema rules &amp; Pydantic â†’ repair loops, partial streaming &amp; evals.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -44,26 +44,26 @@
       <h2 id="s1">1. JSON mode, <code>response_format</code> &amp; strict structured-output APIs</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">3.1</span> From fragile prompting to guaranteed schema decoding</h3>
-        <p>When you simply ask an LLM <em>“Return JSON,”</em> it often wraps the answer in chatty text like <code>Here is your JSON:\n```json ... ```</code> or renames keys—crashing `json.loads()`. APIs solve this in three escalating tiers:</p>
+        <p>When you simply ask an LLM <em>â€œReturn JSON,â€</em> it often wraps the answer in chatty text like <code>Here is your JSON:\n```json ... ```</code> or renames keysâ€”crashing `json.loads()`. APIs solve this in three escalating tiers:</p>
         <ul>
-          <li><strong>Tier 1 · Prompt hinting:</strong> reliable in quick tests, brittle in production because the model picks tokens freely.</li>
-          <li><strong>Tier 2 · JSON Mode (<code>json_object</code>):</strong> forces valid JSON syntax, but keys and enum values can still be invented or missing.</li>
-          <li><strong>Tier 3 · Strict Structured Outputs (Constrained Decoding):</strong> the inference server compiles your schema into a state machine once and masks every invalid next token to zero probability (<code>-inf</code> logit)—making wrong keys or broken syntax impossible unless output hits <code>max_output_tokens</code>.</li>
+          <li><strong>Tier 1 Â· Prompt hinting:</strong> reliable in quick tests, brittle in production because the model picks tokens freely.</li>
+          <li><strong>Tier 2 Â· JSON Mode (<code>json_object</code>):</strong> forces valid JSON syntax, but keys and enum values can still be invented or missing.</li>
+          <li><strong>Tier 3 Â· Strict Structured Outputs (Constrained Decoding):</strong> the inference server compiles your schema into a state machine once and masks every invalid next token to zero probability (<code>-inf</code> logit)â€”making wrong keys or broken syntax impossible unless output hits <code>max_output_tokens</code>.</li>
         </ul>
         <div class="concept-diagram" role="img" aria-label="Diagram showing token-by-token constrained decoding masking invalid JSON tokens so only schema-valid keys and enum values can be picked.">
           <span class="concept-label">How strict decoding works at token time</span>
           <div class="flow-row">
-            <div class="flow-box"><strong>1. Compile schema</strong><span>JSON Schema → Finite-State Machine / CFG once</span></div>
-            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-box"><strong>1. Compile schema</strong><span>JSON Schema â†’ Finite-State Machine / CFG once</span></div>
+            <div class="flow-arrow" aria-hidden="true">â†’</div>
             <div class="flow-box"><strong>2. Mask logits</strong><span>Invalid tokens (like <code>Here</code> or <code>urgent: "ASAP"</code>) set to <code>-inf</code></span></div>
-            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-arrow" aria-hidden="true">â†’</div>
             <div class="flow-box"><strong>3. Sample valid token</strong><span>Only <code>"low"</code>, <code>"medium"</code>, or <code>"high"</code> remain legal</span></div>
           </div>
         </div>
         <table>
           <thead><tr><th>Mode</th><th>How It Works</th><th>Guarantee &amp; Caveat</th></tr></thead>
           <tbody>
-            <tr><td><strong>Prompt hinting</strong> (e.g., <code>StructuredOutputParser</code>)</td><td>Appends schema instructions to the prompt; regex parses output.</td><td>Fragile—breaks on prose preambles, markdown fences, or renamed keys.</td></tr>
+            <tr><td><strong>Prompt hinting</strong> (e.g., <code>StructuredOutputParser</code>)</td><td>Appends schema instructions to the prompt; regex parses output.</td><td>Fragileâ€”breaks on prose preambles, markdown fences, or renamed keys.</td></tr>
             <tr><td><strong>JSON Mode</strong> (<code>json_object</code>)</td><td>Guarantees valid JSON syntax only.</td><td>Keys, data types, and enum values can still drift or go missing.</td></tr>
             <tr><td><strong>Strict Structured Outputs</strong></td><td>Grammar/FSM token masking against your JSON Schema.</td><td>100% schema compliance unless truncated by length cap or safety refusal.</td></tr>
           </tbody>
@@ -80,12 +80,12 @@
         <h3><span class="sub-num">3.2</span> Strict schema rules &amp; why field order matters</h3>
         <ul>
           <li><strong>Lock discrete values with enums:</strong> use <code>Literal["billing", "technical", "other"]</code> instead of open strings, and include an honest <code>"other"</code>/<code>"unknown"</code> choice so the model isn't forced to guess.</li>
-          <li><strong>Every object needs <code>additionalProperties: false</code> and all keys in <code>required</code>:</strong> strict mode forbids omitted optional keys. Model true optionals as nullable unions (<code>str | None</code> → <code>["string", "null"]</code>).</li>
-          <li><strong>Put reasoning <em>before</em> decisions:</strong> research (<em>“Let Me Speak Freely?”</em>) found rigid JSON lowers reasoning accuracy when a model must emit a label at token 1 before thinking. Putting a short <code>evidence_summary</code> field <strong>first</strong> gives the model tokens to reason on before choosing the enum label.</li>
+          <li><strong>Every object needs <code>additionalProperties: false</code> and all keys in <code>required</code>:</strong> strict mode forbids omitted optional keys. Model true optionals as nullable unions (<code>str | None</code> â†’ <code>["string", "null"]</code>).</li>
+          <li><strong>Put reasoning <em>before</em> decisions:</strong> research (<em>â€œLet Me Speak Freely?â€</em>) found rigid JSON lowers reasoning accuracy when a model must emit a label at token 1 before thinking. Putting a short <code>evidence_summary</code> field <strong>first</strong> gives the model tokens to reason on before choosing the enum label.</li>
         </ul>
         <div class="example-strip">
-          <div><strong>Better accuracy:</strong> <code>evidence_summary</code> first → <code>intent</code> enum second. The model quotes <em>“charged twice”</em> first, then classifies <code>"billing"</code>.</div>
-          <div class="bad"><strong>Lower accuracy:</strong> <code>intent</code> enum first → model must commit to a label immediately with zero scratchpad tokens.</div>
+          <div><strong>Better accuracy:</strong> <code>evidence_summary</code> first â†’ <code>intent</code> enum second. The model quotes <em>â€œcharged twiceâ€</em> first, then classifies <code>"billing"</code>.</div>
+          <div class="bad"><strong>Lower accuracy:</strong> <code>intent</code> enum first â†’ model must commit to a label immediately with zero scratchpad tokens.</div>
         </div>
       </div>
 
@@ -94,11 +94,11 @@
         <h3><span class="sub-num">3.3</span> Single source of truth in Python</h3>
         <p>Write your contract once as a Python Pydantic class. The SDK exports <code>Model.model_json_schema()</code> automatically for the model, then <code>Model.model_validate_json()</code> checks business constraints (like string lengths, numeric ranges, or cross-field invariants) when the response comes back.</p>
         <ul>
-          <li><strong>Descriptions act as prompts:</strong> <code>Field(description="...")</code> goes right into the JSON Schema seen by the LLM—document edge cases and when to output <code>null</code> directly on each field.</li>
+          <li><strong>Descriptions act as prompts:</strong> <code>Field(description="...")</code> goes right into the JSON Schema seen by the LLMâ€”document edge cases and when to output <code>null</code> directly on each field.</li>
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · Pydantic v2 contract with reasoning field first</span><span>1.2.3</span></div>
+      <div class="code-label"><span>Python Â· Pydantic v2 contract with reasoning field first</span><span>1.2.3</span></div>
       <pre><code>from typing import Literal
 from pydantic import BaseModel, Field
 
@@ -115,11 +115,11 @@ class TicketExtraction(BaseModel):
         <p>Even with strict APIs, your fallback model or Pydantic range validators (`min_length`, regex, cross-field invariants) can still reject a payload. Always wrap parsing in a bounded defense:</p>
         <ul>
           <li><strong>Strip accidental fences:</strong> older or non-strict fallback models frequently wrap JSON inside <code>```json ... ```</code>; strip fences cleanly before <code>model_validate_json</code>.</li>
-          <li><strong>1–2 bounded repair retries max:</strong> pass the exact Pydantic <code>ValidationError</code> back so the model can fix the single broken field—never retry in an unbounded loop.</li>
+          <li><strong>1â€“2 bounded repair retries max:</strong> pass the exact Pydantic <code>ValidationError</code> back so the model can fix the single broken fieldâ€”never retry in an unbounded loop.</li>
           <li><strong>Escalation fallback:</strong> if repair still fails, log the validation category and route to human review or a safe default response.</li>
         </ul>
       </div>
-      <div class="code-label"><span>Python · fence stripping + bounded 1-attempt repair</span><span>1.2.3</span></div>
+      <div class="code-label"><span>Python Â· fence stripping + bounded 1-attempt repair</span><span>1.2.3</span></div>
       <pre><code>import re
 from pydantic import ValidationError
 
@@ -134,14 +134,14 @@ except ValidationError as err:
         <h3><span class="sub-num">3.5</span> Provider grammar caps &amp; how to flatten recursion</h3>
         <p>Because the inference server compiles your schema into a state machine, arbitrarily deep or self-referencing schemas blow up memory and get rejected with <code>400 Bad Request</code>:</p>
         <ul>
-          <li><strong>Size &amp; depth caps (OpenAI strict mode):</strong> max <strong>5,000 object properties</strong>, max <strong>10 levels of nesting</strong>, and static property keys (no open-ended <code>dict[str, Any]</code> maps). Keep real schemas 1–2 levels deep for higher accuracy.</li>
+          <li><strong>Size &amp; depth caps (OpenAI strict mode):</strong> max <strong>5,000 object properties</strong>, max <strong>10 levels of nesting</strong>, and static property keys (no open-ended <code>dict[str, Any]</code> maps). Keep real schemas 1â€“2 levels deep for higher accuracy.</li>
           <li><strong>No unbounded self-recursion:</strong> a recursive <code>Folder(children: list[Folder])</code> schema fails or hits depth limits cleanly if flattened into a flat array of nodes with <code>parent_id</code>.</li>
-          <li><strong>Unsupported grammar keywords:</strong> numeric bounds (<code>minimum</code>/<code>maximum</code>), string lengths (<code>minLength</code>), and <code>pattern</code> regexes are stripped/ignored by strict schemas—enforce them in Pydantic post-hoc after the JSON returns.</li>
-          <li><strong>Keep schemas static:</strong> never bake user IDs or dynamic values into schema property names—dynamic schemas bypass provider grammar caches and add 50–500ms compile latency.</li>
+          <li><strong>Unsupported grammar keywords:</strong> numeric bounds (<code>minimum</code>/<code>maximum</code>), string lengths (<code>minLength</code>), and <code>pattern</code> regexes are stripped/ignored by strict schemasâ€”enforce them in Pydantic post-hoc after the JSON returns.</li>
+          <li><strong>Keep schemas static:</strong> never bake user IDs or dynamic values into schema property namesâ€”dynamic schemas bypass provider grammar caches and add 50â€“500ms compile latency.</li>
         </ul>
         <div class="example-strip">
-          <div><strong>Flattened tree (valid strict schema):</strong> <code>nodes: [{"id": "n1", "parent_id": null}, {"id": "n2", "parent_id": "n1"}]</code> — depth is always 2!</div>
-          <div class="bad"><strong>Recursive tree (risky/rejected):</strong> <code>{"name": "root", "children": [{"children": [{"children": ...}]}]}</code> — breaks grammar limits.</div>
+          <div><strong>Flattened tree (valid strict schema):</strong> <code>nodes: [{"id": "n1", "parent_id": null}, {"id": "n2", "parent_id": "n1"}]</code> â€” depth is always 2!</div>
+          <div class="bad"><strong>Recursive tree (risky/rejected):</strong> <code>{"name": "root", "children": [{"children": [{"children": ...}]}]}</code> â€” breaks grammar limits.</div>
         </div>
       </div>
 
@@ -154,14 +154,14 @@ except ValidationError as err:
           <li><strong>Commit gate rule:</strong> never trigger a DB write, email, or tool action from partial JSON. Wait for clean stream completion (<code>status == "completed"</code> or <code>finish_reason == "stop"</code>) and run full Pydantic validation before saving.</li>
         </ul>
       </div>
-      <div class="code-label"><span>Python · progressive partial JSON UI + strict commit gate</span><span>1.2.3</span></div>
+      <div class="code-label"><span>Python Â· progressive partial JSON UI + strict commit gate</span><span>1.2.3</span></div>
       <pre><code>import jiter  # or partial_json_parser
 
 buf = []
 for delta in stream_deltas:
     buf.append(delta)
     preview = jiter.from_json("".join(buf).encode(), partial_mode="trailing-strings")
-    render_live_card(preview)  # UI preview only—never write to DB here
+    render_live_card(preview)  # UI preview onlyâ€”never write to DB here
 final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate after stop</code></pre>
 
       <h2 id="s7">7. Common failures: truncation, trailing commas &amp; schema drift</h2>
@@ -180,7 +180,7 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
       <h2 id="s8">8. Eval against golden schemas &amp; field-level accuracy</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">3.8</span> Valid JSON does not mean true facts</h3>
-        <p>Strict mode guarantees 100% valid syntax, which can lull teams into false confidence—the model can happily output valid JSON full of wrong enums or hallucinated placeholders like <code>"N/A"</code> instead of <code>null</code>. Track three distinct metrics on a golden test set:</p>
+        <p>Strict mode guarantees 100% valid syntax, which can lull teams into false confidenceâ€”the model can happily output valid JSON full of wrong enums or hallucinated placeholders like <code>"N/A"</code> instead of <code>null</code>. Track three distinct metrics on a golden test set:</p>
         <ul>
           <li><strong>Syntactic Pass Rate:</strong> % of responses passing strict schema + Pydantic on the first try (without repair).</li>
           <li><strong>Field-Level Semantic Accuracy:</strong> exact match on enums/booleans + meaning check on extracted strings against human labels.</li>
@@ -202,7 +202,7 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Replace prompt-only parsers with native strict structured outputs (CFG/FSM logit masking), place an <code>evidence_summary</code> field before decision enums so reasoning doesn't degrade, validate business rules with Pydantic, and measure syntactic + semantic accuracy separately.”
+        <strong>Interview one-liner:</strong> â€œReplace prompt-only parsers with native strict structured outputs (CFG/FSM logit masking), place an <code>evidence_summary</code> field before decision enums so reasoning doesn't degrade, validate business rules with Pydantic, and measure syntactic + semantic accuracy separately.â€
       </div>
 
       <div class="callout blue">
@@ -219,7 +219,7 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
       <details class="qa">
         <summary>1. Prompt-based output parsers work in dev but fail in prod with fences, prose, and renamed keys. How do you fix it?<span class="qmeta">Production troubleshooting scenario</span></summary>
         <div class="answer"><ul>
-          <li>Prompt parsers don't constrain decoding—replace with native strict structured outputs (OpenAI <code>responses.parse</code>, Anthropic <code>output_config.format</code>, Gemini <code>response_schema</code>).</li>
+          <li>Prompt parsers don't constrain decodingâ€”replace with native strict structured outputs (OpenAI <code>responses.parse</code>, Anthropic <code>output_config.format</code>, Gemini <code>response_schema</code>).</li>
           <li>Keep Pydantic validation at the boundary, add a 1-attempt repair fallback for non-strict models, and alert on schema failures.</li>
         </ul></div>
       </details>
@@ -243,20 +243,20 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
         <summary>1. Why can strict JSON constraints hurt reasoning accuracy, and how do you fix it?</summary>
         <div class="answer"><ul>
           <li>Forcing rigid keys immediately removes natural scratchpad tokens before answers.</li>
-          <li>Fix by putting a free-text <code>evidence_summary</code>/<code>reasoning</code> property first in the schema, or using a two-step Think → Extract flow.</li>
+          <li>Fix by putting a free-text <code>evidence_summary</code>/<code>reasoning</code> property first in the schema, or using a two-step Think â†’ Extract flow.</li>
         </ul></div>
       </details>
       <details class="qa">
         <summary>2. What would you do if a model repeatedly returns invalid JSON?</summary>
         <div class="answer"><ul>
-          <li>Stop retrying after 1–2 attempts; inspect failure logs (truncation vs. enum vs. nesting).</li>
+          <li>Stop retrying after 1â€“2 attempts; inspect failure logs (truncation vs. enum vs. nesting).</li>
           <li>Simplify/flatten schema, switch to native strict mode, lower temperature, or escalate to a stronger model.</li>
         </ul></div>
       </details>
       <details class="qa">
         <summary>3. Does schema validation guarantee the answer is factually correct?</summary>
         <div class="answer"><ul>
-          <li>No—valid JSON only guarantees types and keys. Groundedness, abstention, and factual accuracy require separate golden evals.</li>
+          <li>Noâ€”valid JSON only guarantees types and keys. Groundedness, abstention, and factual accuracy require separate golden evals.</li>
         </ul></div>
       </details>
       <details class="qa">
@@ -287,9 +287,10 @@ final_obj = TicketExtraction.model_validate_json("".join(buf))  # commit gate af
       <div id="prevnext" class="prevnext"></div>
     </main>
   </div>
-  <footer class="footer">Chapter 1.2 · 1.2.3 Structured outputs &amp; JSON schema validation</footer>
+  <footer class="footer">Chapter 1.2 Â· 1.2.3 Structured outputs &amp; JSON schema validation</footer>
   <script src="../shared/site-core.js"></script>
-  <script src="highlighter.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
   <script src="nav.js"></script>
 </body>
 </html>

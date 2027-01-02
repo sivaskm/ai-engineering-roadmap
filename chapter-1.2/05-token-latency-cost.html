@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -19,12 +19,12 @@
     <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
     <main id="main" class="content">
       <h1>Token, latency &amp; cost budgets</h1>
-      <p class="lede">Every LLM request consumes a token budget, a latency budget, and real dollars. Understanding GPU prefill vs. decode physics explains why output tokens cost 3–10&times; more, why reasoning models surprise budgets, and where to cut latency and spend.</p>
+      <p class="lede">Every LLM request consumes a token budget, a latency budget, and real dollars. Understanding GPU prefill vs. decode physics explains why output tokens cost 3â€“10&times; more, why reasoning models surprise budgets, and where to cut latency and spend.</p>
       <div class="meta-row">
-        <span class="badge score-4">Importance 4/5 · strong</span>
+        <span class="badge score-4">Importance 4/5 Â· strong</span>
       </div>
 
-      <p class="small"><strong>How this builds:</strong> what tokens are → why prefill vs. decode drives cost and latency → caching savings, quotas &amp; alerts.</p>
+      <p class="small"><strong>How this builds:</strong> what tokens are â†’ why prefill vs. decode drives cost and latency â†’ caching savings, quotas &amp; alerts.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -42,11 +42,11 @@
 
       <h2 id="s1">1. Token counting, tokenizers &amp; BPE/byte-level encoding</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.1</span> Why “divide words by 0.75” fails in production</h3>
-        <p>LLMs do not read words or characters—they read <strong>subword pieces called tokens</strong> built with Byte-Pair Encoding (BPE). Common English words (<code>"refund"</code>) take 1 token, while rare IDs, JSON punctuation, code, and non-English scripts break into many pieces.</p>
+        <h3><span class="sub-num">5.1</span> Why â€œdivide words by 0.75â€ fails in production</h3>
+        <p>LLMs do not read words or charactersâ€”they read <strong>subword pieces called tokens</strong> built with Byte-Pair Encoding (BPE). Common English words (<code>"refund"</code>) take 1 token, while rare IDs, JSON punctuation, code, and non-English scripts break into many pieces.</p>
         <div class="example-strip">
           <div><strong>English prose:</strong> 100 chars of plain English is typically ~25 tokens (~4 chars/token).</div>
-          <div class="bad"><strong>JSON, code &amp; non-Latin text:</strong> UUIDs, heavy whitespace, Hindi, or CJK can take 1.5–4&times; more tokens per character—blowing through naive character limits.</div>
+          <div class="bad"><strong>JSON, code &amp; non-Latin text:</strong> UUIDs, heavy whitespace, Hindi, or CJK can take 1.5â€“4&times; more tokens per characterâ€”blowing through naive character limits.</div>
         </div>
         <ul>
           <li><strong>How to count accurately before sending:</strong> use <code>tiktoken</code> (<code>o200k_base</code>) locally for OpenAI models; call provider <code>count_tokens</code> API endpoints for Anthropic and Gemini since their exact tokenizers aren't local pip packages.</li>
@@ -56,23 +56,23 @@
 
       <h2 id="s2">2. Input vs. output token pricing &amp; total-cost estimation</h2>
       <div class="subtopic-card">
-        <h3><span class="sub-num">5.2</span> Why output tokens cost 3–10&times; more (GPU hardware physics)</h3>
+        <h3><span class="sub-num">5.2</span> Why output tokens cost 3â€“10&times; more (GPU hardware physics)</h3>
         <p>Generating an LLM response happens in two completely different phases inside the GPU:</p>
         <div class="concept-diagram" role="img" aria-label="Diagram comparing parallel compute-bound prefill generating the first token against sequential memory-bandwidth-bound decode generating one token per step.">
           <span class="concept-label">Inference physics: prefill vs. decode</span>
           <div class="flow-row">
-            <div class="flow-box"><strong>Phase 1 · Prefill (Input)</strong><span>Reads all 2,000 prompt tokens <em>in parallel</em> → GPU compute cores run at full speed → produces Token #1 (sets <strong>TTFT</strong>)</span></div>
-            <div class="flow-arrow" aria-hidden="true">→</div>
-            <div class="flow-box"><strong>Phase 2 · Decode (Output)</strong><span>Generates 1 token at a time; reads tens of GB of weights + KV cache from GPU memory (HBM) for <em>every single word</em> → memory-bandwidth-bound (sets <strong>TPOT</strong>)</span></div>
+            <div class="flow-box"><strong>Phase 1 Â· Prefill (Input)</strong><span>Reads all 2,000 prompt tokens <em>in parallel</em> â†’ GPU compute cores run at full speed â†’ produces Token #1 (sets <strong>TTFT</strong>)</span></div>
+            <div class="flow-arrow" aria-hidden="true">â†’</div>
+            <div class="flow-box"><strong>Phase 2 Â· Decode (Output)</strong><span>Generates 1 token at a time; reads tens of GB of weights + KV cache from GPU memory (HBM) for <em>every single word</em> â†’ memory-bandwidth-bound (sets <strong>TPOT</strong>)</span></div>
           </div>
         </div>
         <ul>
-          <li><strong>Why reasoning tokens surprise bills:</strong> thinking models generate hundreds of hidden reasoning tokens <em>before</em> printing a 20-token JSON answer—you wait longer for the first visible token AND pay output prices for every hidden thinking token.</li>
-          <li><strong>How 5-step agents compound cost:</strong> because LLM APIs are stateless, each agent step re-sends the growing history: Step 1 sends 2K tokens → Step 2 sends 4K → Step 3 sends 6K → Step 4 sends 8K → Step 5 sends 10K = <strong>30K total input tokens</strong> for one user turn unless prefix-cached and compacted!</li>
+          <li><strong>Why reasoning tokens surprise bills:</strong> thinking models generate hundreds of hidden reasoning tokens <em>before</em> printing a 20-token JSON answerâ€”you wait longer for the first visible token AND pay output prices for every hidden thinking token.</li>
+          <li><strong>How 5-step agents compound cost:</strong> because LLM APIs are stateless, each agent step re-sends the growing history: Step 1 sends 2K tokens â†’ Step 2 sends 4K â†’ Step 3 sends 6K â†’ Step 4 sends 8K â†’ Step 5 sends 10K = <strong>30K total input tokens</strong> for one user turn unless prefix-cached and compacted!</li>
         </ul>
       </div>
 
-      <div class="code-label"><span>Python · full request &amp; 1M-call cost model</span><span>1.2.5</span></div>
+      <div class="code-label"><span>Python Â· full request &amp; 1M-call cost model</span><span>1.2.5</span></div>
       <pre><code>def monthly_cost(reqs, uncached_in, cached_in, out_tok, reason_tok=0, *, in_p, out_p):
     in_bill = (uncached_in + 0.10 * cached_in) * in_p
     out_bill = (out_tok + reason_tok) * out_p
@@ -102,7 +102,7 @@
       <h2 id="s4">4. Reducing tokens via compaction, summarization &amp; precision</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">5.4</span> Trim tokens before buying a smaller/weaker model</h3>
-        <p>Cutting prompt size and output verbosity lowers cost and latency simultaneously—without losing frontier accuracy:</p>
+        <p>Cutting prompt size and output verbosity lowers cost and latency simultaneouslyâ€”without losing frontier accuracy:</p>
         <ul>
           <li><strong>Precision retrieval:</strong> fetch 25 candidates and rerank down to top-5 focused chunks instead of pasting 20 noisy pages.</li>
           <li><strong>History compaction &amp; masking:</strong> summarize older turns and replace old bulky tool dumps with 1-line references.</li>
@@ -113,9 +113,9 @@
       <h2 id="s5">5. Caching economics &amp; cache-hit billing</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">5.5</span> Prefix-cache discounts &amp; break-even intuition</h3>
-        <p>During prefill, the server saves intermediate attention math (<strong>KV cache</strong>) for repeated prefixes above ~1,024 tokens so later requests skip recomputing them and pay a <strong>50%–90% discount</strong> on cached input tokens:</p>
+        <p>During prefill, the server saves intermediate attention math (<strong>KV cache</strong>) for repeated prefixes above ~1,024 tokens so later requests skip recomputing them and pay a <strong>50%â€“90% discount</strong> on cached input tokens:</p>
         <ul>
-          <li><strong>Anthropic vs. OpenAI billing:</strong> Anthropic requires explicit <code>cache_control: {"type": "ephemeral"}</code> breakpoints and charges ~<strong>1.25&times;</strong> to write the prefix (5-min TTL) then <strong>0.1&times;</strong> per read (90% off)—so <strong>2 hits within 5 minutes already save money</strong>. OpenAI matches prefixes automatically with zero write surcharge.</li>
+          <li><strong>Anthropic vs. OpenAI billing:</strong> Anthropic requires explicit <code>cache_control: {"type": "ephemeral"}</code> breakpoints and charges ~<strong>1.25&times;</strong> to write the prefix (5-min TTL) then <strong>0.1&times;</strong> per read (90% off)â€”so <strong>2 hits within 5 minutes already save money</strong>. OpenAI matches prefixes automatically with zero write surcharge.</li>
           <li><strong>Verify cache hits in telemetry:</strong> log <code>cached_tokens / input_tokens</code> on every request; if cache rate suddenly drops to 0%, someone probably inserted a dynamic timestamp near the top of the system prompt.</li>
         </ul>
       </div>
@@ -126,7 +126,7 @@
         <p>One stuck agent loop or abusive script can burn a month's API budget in 20 minutes unless every request and tenant is capped:</p>
         <ul>
           <li><strong>Per-request limits:</strong> assign task-sized <code>max_output_tokens</code> (128 for classifiers, 600 for summaries), loop <code>max_steps</code>, and wall-clock timeouts.</li>
-          <li><strong>Two-step tenant quotas (reserve → reconcile):</strong> before calling the LLM, reserve estimated input + max output tokens from the tenant's Redis bucket; after the response returns, reconcile against actual <code>usage</code> and downgrade or rate-limit over-budget tenants cleanly.</li>
+          <li><strong>Two-step tenant quotas (reserve â†’ reconcile):</strong> before calling the LLM, reserve estimated input + max output tokens from the tenant's Redis bucket; after the response returns, reconcile against actual <code>usage</code> and downgrade or rate-limit over-budget tenants cleanly.</li>
         </ul>
       </div>
 
@@ -154,7 +154,7 @@
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Prefill is compute-bound (drives TTFT); decode is memory-bandwidth-bound (drives TPOT and 3–10&times; output pricing). Budget uncached input, discounted cached prefix, visible + reasoning output, and per-stage p95 latency—enforced with tenant quotas and drift alerts.”
+        <strong>Interview one-liner:</strong> â€œPrefill is compute-bound (drives TTFT); decode is memory-bandwidth-bound (drives TPOT and 3â€“10&times; output pricing). Budget uncached input, discounted cached prefix, visible + reasoning output, and per-stage p95 latencyâ€”enforced with tenant quotas and drift alerts.â€
       </div>
 
       <div class="callout blue">
@@ -204,7 +204,7 @@
 
       <h3>General interview questions</h3>
       <details class="qa">
-        <summary>1. Why do output tokens typically cost 3–10&times; more than input tokens?</summary>
+        <summary>1. Why do output tokens typically cost 3â€“10&times; more than input tokens?</summary>
         <div class="answer"><ul>
           <li>Prefill runs parallel GEMMs (high GPU compute saturation); decode runs sequentially 1 token at a time, streaming full model weights + KV cache from HBM per token.</li>
         </ul></div>
@@ -212,7 +212,7 @@
       <details class="qa">
         <summary>2. Why can a short 50-token JSON answer from a reasoning model still be slow and costly?</summary>
         <div class="answer"><ul>
-          <li>Internal reasoning tokens run before visible output (raising TTFT) and bill as output tokens—tune <code>reasoning_effort</code> per task and log <code>reasoning_tokens</code> separately.</li>
+          <li>Internal reasoning tokens run before visible output (raising TTFT) and bill as output tokensâ€”tune <code>reasoning_effort</code> per task and log <code>reasoning_tokens</code> separately.</li>
         </ul></div>
       </details>
       <details class="qa">
@@ -237,9 +237,10 @@
       <div id="prevnext" class="prevnext"></div>
     </main>
   </div>
-  <footer class="footer">Chapter 1.2 · 1.2.5 Token, latency &amp; cost budgets</footer>
+  <footer class="footer">Chapter 1.2 Â· 1.2.5 Token, latency &amp; cost budgets</footer>
   <script src="../shared/site-core.js"></script>
-  <script src="highlighter.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
   <script src="nav.js"></script>
 </body>
 </html>

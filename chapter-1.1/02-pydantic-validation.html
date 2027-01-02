@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.2 Pydantic v2 Request-Response Validation | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="02">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.2</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Pydantic / request-response validation</h1>
+      <p class="lede">Every prompt, config knob, and LLM JSON response crosses an untrusted boundary. Pydantic v2 validates inputs at Rust speed at the edge of your service, rejects bad shapes early with uniform error payloads, and controls exactly what gets serialized out.</p>
+      <div class="meta-row">
+        <span class="badge score-5">Importance 5/5 · must-have</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> basic models &amp; constraints → nested &amp; discriminated unions → custom prompt validators → consistent 422 errors → v1→v2 performance &amp; serialization.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Models, fields &amp; validators</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Constraints &amp; defaults</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Nested &amp; discriminated unions</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Custom LLM validators</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Consistent error payloads</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>v1 → v2 migration &amp; speed</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Serialization modes</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Pydantic v2 models, fields &amp; validators</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.1</span> Field validators vs. model validators</h3>
+        <p>Start with <code>BaseModel</code> plus <code>Field(...)</code> constraints for single fields, and use two decorator tiers only when built-in constraints are not enough:</p>
+        <ul>
+          <li><strong><code>@field_validator("prompt")</code>:</strong> checks or normalizes one field (for example stripping whitespace). Must carry <code>@classmethod</code> in Pydantic v2.</li>
+          <li><strong><code>@model_validator(mode="after")</code>:</strong> runs after all individual fields succeed, giving you <code>self</code> so you can enforce cross-field rules (such as <code>max_tokens &lt;= context_limit</code>).</li>
+        </ul>
+
+        <div class="code-label"><span>Python · Pydantic v2 single-field and cross-field validators</span><span>step 1</span></div>
+        <pre><code>from typing_extensions import Self
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+class ChatRequest(BaseModel):
+    prompt: str = Field(min_length=1, max_length=8000)
+    context_limit: int = Field(default=4096, ge=256)
+    max_tokens: int = Field(default=512, ge=1)
+
+    @field_validator("prompt")
+    @classmethod
+    def strip_blank(cls, v: str) -&gt; str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("Prompt cannot be blank whitespace")
+        return cleaned
+
+    @model_validator(mode="after")
+    def budget_fits_context(self) -&gt; Self:
+        if self.max_tokens &gt;= self.context_limit:
+            raise ValueError("max_tokens must be smaller than context_limit")
+        return self</code></pre>
+      </div>
+
+      <h2 id="s2">2. Applying constraints: ranges, patterns, lengths &amp; defaults</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.2</span> Express rules declaratively so Rust validates them</h3>
+        <table>
+          <thead><tr><th>Constraint</th><th>Example</th><th>Pitfall avoided</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Numeric range</strong></td><td><code>temperature: float = Field(default=0.2, ge=0.0, le=2.0)</code></td><td>Blocks negative or huge sampling values before an LLM API call fails.</td></tr>
+            <tr><td><strong>Regex pattern</strong></td><td><code>prompt_version: str = Field(pattern=r"^v\d+\.\d+$")</code></td><td>Rejects malformed version tags before telemetry/registry lookups.</td></tr>
+            <tr><td><strong>String / list bounds</strong></td><td><code>docs: list[str] = Field(min_length=1, max_length=20)</code></td><td>Prevents empty lists or 50,000-item DoS payloads from hitting your embedder.</td></tr>
+            <tr><td><strong>Safe defaults</strong></td><td><code>tags: list[str] = Field(default_factory=list)</code></td><td>Never share a mutable <code>[]</code> across requests; use <code>default_factory</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="s3">3. Nested models &amp; discriminated unions</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.3</span> Routing polymorphic payloads in O(1)</h3>
+        <p>When an API handles multiple event shapes (for instance, a user text turn vs. a tool execution result), a plain union <code>TextTurn | ToolTurn</code> tries validating each branch one by one until one passes—slow on big payloads and noisy when errors happen.</p>
+        <p>A <strong>discriminated union</strong> tells Pydantic's Rust core to read a single literal tag field first (like <code>kind</code>) and validate only the matching model.</p>
+
+        <div class="code-label"><span>Python · Nested request with Discriminator</span><span>step 2</span></div>
+        <pre><code>from typing import Annotated, Literal
+from pydantic import BaseModel, Discriminator
+
+class TextPart(BaseModel):
+    kind: Literal["text"]
+    text: str
+
+class ToolResultPart(BaseModel):
+    kind: Literal["tool_result"]
+    tool_call_id: str
+    output: str
+
+class AgentTurnRequest(BaseModel):
+    session_id: str
+    part: Annotated[TextPart | ToolResultPart, Discriminator("kind")]</code></pre>
+      </div>
+
+      <h2 id="s4">4. Custom validators for LLM prompts &amp; payloads</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.4</span> Catching garbage before burning GPU tokens</h3>
+        <ul>
+          <li><strong>Control-character &amp; null-byte hygiene:</strong> strip or reject <code>\x00</code> null bytes that break downstream parsers or Postgres text columns.</li>
+          <li><strong>Stop-sequence bounds:</strong> providers commonly cap <code>stop</code> lists at ~4 sequences; enforce <code>max_length=4</code> right on the schema.</li>
+          <li><strong>Model allowlists:</strong> use <code>Literal["gpt-5.4-mini", "claude-sonnet-4-6"]</code> or an enum instead of raw <code>str</code> so callers cannot force an unapproved or expensive model ID.</li>
+          <li><strong><code>ConfigDict(extra="forbid")</code> for strict contracts:</strong> fails immediately if a client sends a typo like <code>temperatur: 0</code> instead of silently ignoring it.</li>
+        </ul>
+      </div>
+
+      <h2 id="s5">5. Returning consistent error payloads on validation failure</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.5</span> Normalizing FastAPI's default 422 response</h3>
+        <p>By default, FastAPI returns raw Pydantic error dicts (<code>{"detail": [{"loc": ..., "msg": ..., "type": ...}]}</code>), which can differ from your application's error format and occasionally echo sensitive input snippets unless configured otherwise. Override <code>RequestValidationError</code> globally so every client error shares one stable schema:</p>
+
+        <div class="code-label"><span>Python · Uniform 422 validation envelope</span><span>production</span></div>
+        <pre><code>from fastapi import FastAPI, Request, status
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+app = FastAPI()
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError):
+    issues = [
+        {"field": ".".join(str(p) for p in err["loc"]), "message": err["msg"]}
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"error_code": "VALIDATION_ERROR", "issues": issues},
+    )</code></pre>
+      </div>
+
+      <h2 id="s6">6. Understanding Pydantic v1 → v2 migration &amp; performance</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.6</span> Why v2 is 5x–50x faster—and how to avoid breaking that speed</h3>
+        <p>Pydantic v2 replaced v1's pure-Python validation tree with <strong><code>pydantic-core</code></strong> written in Rust, cutting validation and JSON serialization overhead by roughly <strong>5x–50x</strong> depending on payload shape.</p>
+        <table>
+          <thead><tr><th>Pydantic v1</th><th>Pydantic v2</th><th>Why it matters</th></tr></thead>
+          <tbody>
+            <tr><td><code>.dict()</code> / <code>.json()</code></td><td><code>.model_dump()</code> / <code>.model_dump_json()</code></td><td>Direct Rust serialization without building an intermediate dict when dumping JSON.</td></tr>
+            <tr><td><code>.parse_raw(s)</code></td><td><code>.model_validate_json(s)</code></td><td><strong>Fused parsing:</strong> validates straight from raw JSON bytes in Rust—faster than <code>json.loads()</code> + <code>Model(**d)</code>.</td></tr>
+            <tr><td><code>@validator</code> / <code>@root_validator</code></td><td><code>@field_validator</code> / <code>@model_validator</code></td><td>Cleaner <code>before</code>/<code>after</code>/<code>wrap</code> lifecycle without fragile <code>values</code> dict lookups.</td></tr>
+            <tr><td><code>class Config:</code></td><td><code>model_config = ConfigDict(...)</code></td><td>Explicit typed settings (e.g. <code>frozen=True</code>, <code>extra="forbid"</code>).</td></tr>
+          </tbody>
+        </table>
+        <div class="callout warn">
+          <strong>Performance gotcha:</strong> using <code>@field_validator(..., mode="before")</code> or <code>mode="wrap"</code> forces Rust to bounce back into Python on every field. Prefer native Rust <code>Field(...)</code> constraints (<code>pattern</code>, <code>ge</code>, <code>max_length</code>) or <code>mode="after"</code> on hot paths.
+        </div>
+      </div>
+
+      <h2 id="s7">7. Controlling serialization modes &amp; field exclusion</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">2.7</span> Shaping what leaves your service</h3>
+        <ul>
+          <li><strong><code>mode="json"</code> vs. <code>mode="python"</code>:</strong> <code>model.model_dump(mode="json")</code> turns <code>datetime</code>, <code>UUID</code>, and enums into JSON-safe strings cleanly—ideal before passing payloads to <code>httpx</code> or structured queues.</li>
+          <li><strong><code>exclude={"internal_prompt"}</code> or <code>Field(exclude=True)</code>:</strong> drops sensitive or internal fields automatically whenever serialized.</li>
+          <li><strong><code>exclude_unset=True</code>:</strong> essential for HTTP <code>PATCH</code> updates so only fields the caller actually sent overwrite DB columns (default values aren't mistaken for explicit updates).</li>
+          <li><strong><code>@field_serializer</code>:</strong> replaces v1's deprecated <code>json_encoders</code> dict for clean per-field formatting.</li>
+        </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li><code>@field_validator</code> checks a field (requires <code>@classmethod</code>); <code>@model_validator(mode="after")</code> validates across fields using <code>self</code>.</li>
+          <li><code>Discriminator("kind")</code> avoids trial-and-error parsing on polymorphic unions.</li>
+          <li>Enforce model allowlists, length limits, and <code>extra="forbid"</code> before any LLM call runs.</li>
+          <li>Override <code>RequestValidationError</code> so every 422 payload matches your team's error envelope.</li>
+          <li>Use <code>model_validate_json()</code> and Rust <code>Field(...)</code> constraints for maximum v2 throughput.</li>
+          <li>Use <code>exclude_unset=True</code> for partial updates and <code>mode="json"</code> for safe JSON dicts.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Pydantic v2's Rust core (<code>pydantic-core</code>) cuts validation and serialization latency 5–50x. I lean on native <code>Field</code> constraints and discriminated unions to stay in Rust, normalize <code>RequestValidationError</code> into a stable error envelope, and use <code>exclude_unset=True</code> on partial updates.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/01_fastapi_pydantic_foundations.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 1</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. How does Pydantic v2 improve validation performance over v1, and can you write a custom validator for a constrained request model?<span class="qmeta">Reported at Meta</span></summary>
+        <div class="answer">
+          <p>Pydantic v2 moved validation and JSON parsing from pure-Python recursive calls to a compiled Rust engine (<code>pydantic-core</code>), delivering 5–50x speedups—especially via fused <code>model_validate_json()</code> and Rust-native <code>Field(ge=..., max_length=..., pattern=...)</code> constraints. For custom logic, add <code>@field_validator("prompt") @classmethod</code> for single-field sanitization or <code>@model_validator(mode="after")</code> checking cross-field rules on <code>self</code> while keeping hot paths free of <code>mode="before"</code> Python callbacks.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. Why use a discriminated union instead of a standard Union in FastAPI endpoints?</summary>
+        <div class="answer">
+          <p>A standard union tries each candidate model sequentially until one succeeds, hurting performance and generating confusing multi-branch errors on failure. A <code>Discriminator</code> inspects a single literal tag field in O(1) to jump directly to the exact model variant.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. When do you pass exclude_unset=True to model_dump()?</summary>
+        <div class="answer">
+          <p>In <code>PATCH</code> endpoints. Without <code>exclude_unset=True</code>, optional fields with defaults (like <code>temperature=0.2</code>) show up in <code>model_dump()</code> and accidentally overwrite existing stored settings even when the caller didn't send them.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Speed:</strong> <code>model_validate_json</code> + native <code>Field</code> constraints keep execution inside Rust.</li>
+          <li><strong>Unions:</strong> tag with <code>Literal</code> + <code>Discriminator("type")</code>.</li>
+          <li><strong>Errors:</strong> catch <code>RequestValidationError</code> globally for consistent client JSON.</li>
+          <li><strong>Dumping:</strong> <code>mode="json"</code>, <code>exclude_unset=True</code>, <code>exclude={...}</code>.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> using mutable default <code>[]</code> instead of <code>default_factory=list</code>, wrapping every field in slow <code>mode="before"</code> Python validators, omitting <code>extra="forbid"</code> on strict settings/contracts, and leaking raw validation dumps in public errors.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.2 Pydantic / request-response validation</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

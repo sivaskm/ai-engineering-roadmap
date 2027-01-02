@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.3 Unit and Integration Tests | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="03">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.3</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Unit and integration tests</h1>
+      <p class="lede">Tests are what separate a fragile demo from a production backend. You should verify pure business rules, HTTP endpoints, upstream LLM timeouts and 429s, and real database queries automatically—without spending real LLM API dollars on every commit.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> pure <code>pytest</code> unit tests → parametrized boundaries → FastAPI <code>TestClient</code> + fixtures → mocking HTTP calls with <code>respx</code> → async &amp; failure tests → <code>testcontainers</code> &amp; CI gates.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Pytest unit tests</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Parametrize edge cases</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>TestClient &amp; overrides</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Mocking with respx/monkeypatch</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Async &amp; failure paths</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Integration &amp; testcontainers</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Coverage &amp; CI gates</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Pytest unit tests for services &amp; validators</h2>
+
+      <div class="concept-diagram" role="img" aria-label="Testing pyramid showing fast pure pytest unit tests at the base, mocked FastAPI endpoint tests in the middle, and real Docker testcontainers integration tests at the top.">
+        <span class="concept-label">Test pyramid for an AI backend</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>1. Unit tests (fastest)</strong><span>Validators, token math, prompt packers, error mappers</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>2. Endpoint tests</strong><span><code>TestClient</code> / <code>AsyncClient</code> + <code>respx</code> mocks</span></div>
+          <div class="flow-arrow" aria-hidden="true">→</div>
+          <div class="flow-box"><strong>3. Integration tests</strong><span>Real Postgres/Redis via <code>testcontainers</code></span></div>
+        </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.1</span> Test pure behavior without booting HTTP first</h3>
+        <p>Anything that doesn't need network sockets—token budgets, Pydantic constraints, prompt sanitization, retry delay formulas—should live in plain Python unit tests that run in milliseconds.</p>
+        <div class="code-label"><span>Python · Unit test for validator &amp; error path</span><span>step 1</span></div>
+        <pre><code>import pytest
+from pydantic import ValidationError
+from app.schemas import ChatRequest
+
+def test_chat_request_rejects_blank_prompt():
+    with pytest.raises(ValidationError):
+        ChatRequest(prompt="   ")</code></pre>
+      </div>
+
+      <h2 id="s2">2. Parametrizing edge cases &amp; boundary values</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.2</span> One test function, ten edge cases</h3>
+        <p>Instead of copy-pasting five near-identical test functions, use <code>@pytest.mark.parametrize</code> to test minimum, maximum, negative, empty, and off-by-one inputs cleanly. Each row gets its own test report entry when one fails.</p>
+        <div class="code-label"><span>Python · Boundary testing with parametrize</span><span>step 2</span></div>
+        <pre><code>@pytest.mark.parametrize("limit,valid", [(0, False), (1, True), (100, True), (101, False)])
+def test_list_limit_bounds(limit: int, valid: bool):
+    resp = client.get(f"/prompts?limit={limit}")
+    assert (resp.status_code == 200) is valid</code></pre>
+      </div>
+
+      <h2 id="s3">3. Testing endpoints with FastAPI <code>TestClient</code> &amp; fixtures</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.3</span> Dependency overrides &amp; lifespan context</h3>
+        <p>FastAPI's <code>TestClient</code> (powered by HTTPX and Starlette) runs your ASGI app synchronously in-process—no real TCP port needed.</p>
+        <ul>
+          <li><strong>Use <code>with TestClient(app) as client:</code></strong> inside a <code>pytest.fixture</code> when your app uses <code>lifespan</code>—without the <code>with</code> block, startup/shutdown hooks won't execute!</li>
+          <li><strong>Swap dependencies cleanly:</strong> set <code>app.dependency_overrides[get_settings] = fake_settings</code> in your fixture and clear <code>app.dependency_overrides.clear()</code> after <code>yield</code> so overrides never leak across tests.</li>
+        </ul>
+
+        <div class="code-label"><span>Python · Pytest fixture with dependency override cleanup</span><span>step 3</span></div>
+        <pre><code>import pytest
+from fastapi.testclient import TestClient
+from app.main import app, get_settings
+
+@pytest.fixture()
+def client():
+    app.dependency_overrides[get_settings] = lambda: FakeSettings()
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()</code></pre>
+      </div>
+
+      <h2 id="s4">4. Mocking LLM &amp; vector calls with <code>respx</code> or <code>monkeypatch</code></h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.4</span> Mock at the HTTP boundary, not only deep internals</h3>
+        <p>Two reliable ways to fake external LLM/vector APIs cleanly:</p>
+        <ul>
+          <li><strong><code>respx</code> (best when using <code>httpx</code> or OpenAI SDK's underlying HTTP transport):</strong> intercepts outbound HTTP URLs and lets you simulate real <code>200</code> JSON, <code>429 Retry-After</code>, <code>503</code>, and <code>httpx.ReadTimeout</code>! Your real parsing, timeout, and retry code still executes.</li>
+          <li><strong><code>monkeypatch</code> / <code>dependency_overrides</code>:</strong> ideal when swapping a repository or gateway protocol (<code>FakeLLMGateway</code>) to test routing or business logic quickly.</li>
+        </ul>
+        <div class="code-label"><span>Python · Mocking outbound LLM call with respx</span><span>step 4</span></div>
+        <pre><code>import respx, httpx
+
+@respx.mock
+def test_llm_gateway_handles_success():
+    route = respx.post("https://api.openai.com/v1/responses").mock(
+        return_value=httpx.Response(200, json={"output_text": "Cached reply"})
+    )
+    res = my_client.ask("Explain RAG")
+    assert route.called
+    assert res == "Cached reply"</code></pre>
+      </div>
+
+      <h2 id="s5">5. Covering async code &amp; failure paths</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.5</span> Don't skip 429, 503, timeout, and malformed JSON tests</h3>
+        <p>Because <code>TestClient</code> is synchronous, FastAPI's official docs recommend using <strong><code>httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test")</code></strong> with <code>@pytest.mark.anyio</code> inside <code>async def</code> tests—especially when testing async DB pools or failure recoveries.</p>
+        <div class="code-label"><span>Python · Async failure-path test (upstream 429 → 503)</span><span>async</span></div>
+        <pre><code>import httpx, pytest, respx
+from httpx import ASGITransport, AsyncClient
+
+@respx.mock
+@pytest.mark.anyio
+async def test_upstream_429_returns_service_unavailable():
+    respx.post("https://llm.internal/generate").mock(
+        return_value=httpx.Response(429, headers={"Retry-After": "2"})
+    )
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+        resp = await ac.post("/ask", json={"prompt": "Hello"})
+    assert resp.status_code == 503</code></pre>
+      </div>
+
+      <h2 id="s6">6. Integration tests: <code>testcontainers</code> vs. in-memory stores</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.6</span> When fakes lie, spin up the real engine</h3>
+        <p>SQLite or a Python dict is great for fast PR unit checks, but it hides SQL dialect bugs, JSONB/pgvector index issues, and transaction lock behavior. <strong><code>testcontainers-python</code></strong> launches an ephemeral Docker container (such as Postgres/pgvector or Redis) for your integration suite and tears it down automatically when tests finish.</p>
+        <div class="example-strip">
+          <div><strong>Unit / PR suite (seconds):</strong> in-memory fakes + <code>respx</code> HTTP mocks; runs on every save and PR commit.</div>
+          <div><strong>Integration suite (CI gate):</strong> <code>@pytest.mark.integration</code> with <code>testcontainers</code> Postgres/Redis; verifies real SQL, migrations, and TTL behavior.</div>
+        </div>
+      </div>
+
+      <h2 id="s7">7. Coverage targets &amp; CI test gates</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">3.7</span> Enforce meaningful thresholds, not vanity percentages</h3>
+        <ul>
+          <li><strong>Recommended CI command:</strong> <code>pytest -m "not integration" --cov=app --cov-report=term-missing --cov-fail-under=80</code> runs fast checks on every commit, followed by <code>pytest -m integration</code> when Docker is available.</li>
+          <li><strong>Focus coverage on risk:</strong> 100% of error handlers, validators, auth checks, and retry loops matter far more than chasing 99% coverage on boilerplate config files.</li>
+        </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Unit test validators, token budgets, and retry logic without spinning up HTTP.</li>
+          <li>Use <code>with TestClient(app) as client:</code> so <code>lifespan</code> hooks actually execute.</li>
+          <li>Always clean up <code>app.dependency_overrides.clear()</code> after each fixture.</li>
+          <li>Use <code>respx</code> to test real HTTP parsing against simulated 200, 429, 503, and timeout errors.</li>
+          <li>Use <code>httpx.AsyncClient(transport=ASGITransport(app=app))</code> + <code>@pytest.mark.anyio</code> for async tests.</li>
+          <li>Back fast mocked PR checks with <code>testcontainers</code> integration tests for Postgres/Redis.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “I test FastAPI in layers: fast parametrized unit tests for schemas and logic, <code>TestClient</code>/<code>AsyncClient</code> with <code>respx</code> HTTP mocks to test real 429/5xx/timeout failure handling without billing tokens, and <code>testcontainers</code> in CI to verify real Postgres and Redis integration.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/02_testing_fastapi_and_llm_mocks.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 2</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. How would you test a FastAPI service that calls an external LLM API? Show both mocking and integration-test strategies.<span class="qmeta">Take-home round</span></summary>
+        <div class="answer">
+          <p>For unit and API tests, avoid hitting live LLM APIs (slow, costly, non-deterministic): mock the HTTP layer with <code>respx</code> so your actual HTTP client, timeout configs, error mapping, and retry loops execute against simulated 200, 429, 503, malformed JSON, and timeout responses. Combine that with <code>app.dependency_overrides</code> for clean repository isolation. For integration tests, mark a dedicated suite that runs against <code>testcontainers</code> (real Postgres/Redis) plus an optional gated smoke test or golden eval set against a sandbox model.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. What is the trap when creating TestClient(app) outside a with-statement?</summary>
+        <div class="answer">
+          <p>FastAPI's <code>lifespan</code> startup and shutdown hooks only run when entering and exiting <code>with TestClient(app) as client:</code>. Calling <code>TestClient(app).get(...)</code> without <code>with</code> skips <code>lifespan</code>, leaving <code>app.state.http</code> or DB pools uninitialized.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. Why use AsyncClient + ASGITransport instead of TestClient for async tests?</summary>
+        <div class="answer">
+          <p><code>TestClient</code> runs its own internal portal synchronously and conflicts if used inside an already-running <code>async def</code> test that shares async DB pools or <code>asyncio</code> primitives. <code>AsyncClient(transport=ASGITransport(app=app))</code> awaits the ASGI app directly on the test's event loop.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Fixtures:</strong> <code>with TestClient(app)</code> runs lifespan; clear overrides on teardown.</li>
+          <li><strong>HTTP mocks:</strong> <code>respx</code> simulates real 429/503/timeouts without live API calls.</li>
+          <li><strong>Async tests:</strong> <code>httpx.AsyncClient(transport=ASGITransport(app=app))</code> + <code>@pytest.mark.anyio</code>.</li>
+          <li><strong>CI gates:</strong> fast mocked suite + coverage target on PRs; <code>testcontainers</code> for DB truth.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> testing only 200 happy paths, calling real paid OpenAI APIs inside unit tests, forgetting <code>app.dependency_overrides.clear()</code>, and skipping <code>testcontainers</code> so Postgres/pgvector SQL breaks in staging.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.3 Unit and integration tests</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

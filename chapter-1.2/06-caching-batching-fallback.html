@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -21,10 +21,10 @@
       <h1>Caching, batching &amp; fallback models</h1>
       <p class="lede">Production LLM gateways stay fast, cheap, and available through four mechanisms: tiered caching, offline &amp; continuous batching, circuit-breaker failovers, and tiered model routing.</p>
       <div class="meta-row">
-        <span class="badge score-4">Importance 4/5 · strong</span>
+        <span class="badge score-4">Importance 4/5 Â· strong</span>
       </div>
 
-      <p class="small"><strong>How this builds:</strong> basic exact caching → offline batching &amp; GPU scheduling → circuit breakers &amp; safe keys.</p>
+      <p class="small"><strong>How this builds:</strong> basic exact caching â†’ offline batching &amp; GPU scheduling â†’ circuit breakers &amp; safe keys.</p>
 
       <div class="syllabus-map">
         <p class="syllabus-map-title">Syllabus coverage</p>
@@ -49,24 +49,24 @@
           <tbody>
             <tr><td><strong>1. Exact Response Cache</strong></td><td>SHA-256 hash of canonical request stored in Redis; skips the LLM completely on exact repeats.</td><td>100% cost saved, zero false matches; must include user ACLs &amp; doc hashes in the key.</td></tr>
             <tr><td><strong>2. Retrieval Cache</strong></td><td>Caches query embedding vectors and top-k chunk IDs in Redis.</td><td>Skips embedding API + vector DB hops; purge namespaces when source documents change.</td></tr>
-            <tr><td><strong>3. Prefix / Prompt Cache</strong></td><td>Provider reuses GPU attention KV states whenever the start of a request (<code>Tools → System → Static Docs</code>) matches byte-for-byte above ~1,024 tokens.</td><td>50–90% input discount + faster TTFT; changing 1 byte near the top busts everything downstream.</td></tr>
+            <tr><td><strong>3. Prefix / Prompt Cache</strong></td><td>Provider reuses GPU attention KV states whenever the start of a request (<code>Tools â†’ System â†’ Static Docs</code>) matches byte-for-byte above ~1,024 tokens.</td><td>50â€“90% input discount + faster TTFT; changing 1 byte near the top busts everything downstream.</td></tr>
             <tr><td><strong>4. Semantic Cache</strong></td><td>Embeds incoming question and serves prior answer if vector cosine similarity &gt; ~0.94.</td><td><strong>Dangerous without guards:</strong> opposite meanings score high similarity!</td></tr>
           </tbody>
         </table>
         <div class="example-strip">
-          <div><strong>Safe semantic cache fit:</strong> generic public FAQ bots where paraphrases like <em>“reset password”</em> and <em>“forgot login password”</em> share one safe answer—plus an entity/negation check before returning.</div>
-          <div class="bad"><strong>Semantic cache trap:</strong> <em>“Can I cancel my plan?”</em> vs. <em>“Can I <strong>not</strong> cancel my plan?”</em> or <em>“Order #1001”</em> vs. <em>“Order #1002”</em> score &gt;0.92 similarity and return the wrong legal answer or another user's order!</div>
+          <div><strong>Safe semantic cache fit:</strong> generic public FAQ bots where paraphrases like <em>â€œreset passwordâ€</em> and <em>â€œforgot login passwordâ€</em> share one safe answerâ€”plus an entity/negation check before returning.</div>
+          <div class="bad"><strong>Semantic cache trap:</strong> <em>â€œCan I cancel my plan?â€</em> vs. <em>â€œCan I <strong>not</strong> cancel my plan?â€</em> or <em>â€œOrder #1001â€</em> vs. <em>â€œOrder #1002â€</em> score &gt;0.92 similarity and return the wrong legal answer or another user's order!</div>
         </div>
       </div>
 
       <h2 id="s2">2. Batch/async endpoints for high-throughput offline jobs</h2>
       <div class="subtopic-card">
         <h3><span class="sub-num">6.2</span> Trading 24-hour latency for a 50% discount</h3>
-        <p>Nightly document tagging, dataset generation, and offline eval suites do not need instant replies. Commercial <strong>Batch APIs</strong> (OpenAI, Anthropic, Google Gemini) let you upload one JSONL file where each line has a unique <code>custom_id</code>. Providers process those jobs during spare off-peak GPU capacity within 24 hours at a flat <strong>50% token discount</strong>—separate from your live interactive RPM/TPM limits.</p>
+        <p>Nightly document tagging, dataset generation, and offline eval suites do not need instant replies. Commercial <strong>Batch APIs</strong> (OpenAI, Anthropic, Google Gemini) let you upload one JSONL file where each line has a unique <code>custom_id</code>. Providers process those jobs during spare off-peak GPU capacity within 24 hours at a flat <strong>50% token discount</strong>â€”separate from your live interactive RPM/TPM limits.</p>
       </div>
-      <div class="code-label"><span>JSONL · batch line keyed by custom_id</span><span>1.2.6</span></div>
+      <div class="code-label"><span>JSONL Â· batch line keyed by custom_id</span><span>1.2.6</span></div>
       <pre><code>batch_item = {
-    "custom_id": "doc-4821",  # results can return out of order—always join on custom_id
+    "custom_id": "doc-4821",  # results can return out of orderâ€”always join on custom_id
     "method": "POST",
     "url": "/v1/responses",
     "body": {"model": "gpt-5.4-mini", "input": "Classify invoice #4821", "max_output_tokens": 80},
@@ -77,8 +77,8 @@
         <h3><span class="sub-num">6.3</span> Client concurrency vs. self-hosted continuous batching</h3>
         <p>If you run your own open-weight models on vLLM or SGLang, how requests are grouped inside the GPU determines throughput:</p>
         <ul>
-          <li><strong>Why naive static batching stalls:</strong> if you group 8 requests together and Request #1 finishes in 20 words while Request #8 writes an 800-word essay, slots 1–7 sit idle doing nothing until Request #8 finishes.</li>
-          <li><strong>How Continuous Batching + PagedAttention fix it:</strong> <strong>continuous batching</strong> checks at every single generated token step—the instant Request #1 finishes, a waiting request enters slot 1 immediately. Meanwhile <strong>PagedAttention</strong> splits the GPU's KV cache memory into small non-contiguous pages (just like OS virtual memory), cutting wasted VRAM so GPUs hold more concurrent requests cleanly.</li>
+          <li><strong>Why naive static batching stalls:</strong> if you group 8 requests together and Request #1 finishes in 20 words while Request #8 writes an 800-word essay, slots 1â€“7 sit idle doing nothing until Request #8 finishes.</li>
+          <li><strong>How Continuous Batching + PagedAttention fix it:</strong> <strong>continuous batching</strong> checks at every single generated token stepâ€”the instant Request #1 finishes, a waiting request enters slot 1 immediately. Meanwhile <strong>PagedAttention</strong> splits the GPU's KV cache memory into small non-contiguous pages (just like OS virtual memory), cutting wasted VRAM so GPUs hold more concurrent requests cleanly.</li>
           <li><strong>Client-side concurrency &amp; isolation:</strong> use <code>asyncio.Semaphore(N)</code> + tuned HTTP connection limits rather than launching 10,000 raw tasks, join responses by explicit item ID, and retry individual failed items rather than failing a whole batch.</li>
         </ul>
       </div>
@@ -91,16 +91,16 @@
           <span class="concept-label">Circuit-breaker states</span>
           <div class="flow-row">
             <div class="flow-box"><strong>CLOSED (Normal)</strong><span>Primary model gets traffic; counts consecutive errors</span></div>
-            <div class="flow-arrow" aria-hidden="true">→</div>
-            <div class="flow-box"><strong>OPEN (Tripped)</strong><span>Skip dead primary immediately (&lt;1ms) → route to fallback for cooldown</span></div>
-            <div class="flow-arrow" aria-hidden="true">→</div>
+            <div class="flow-arrow" aria-hidden="true">â†’</div>
+            <div class="flow-box"><strong>OPEN (Tripped)</strong><span>Skip dead primary immediately (&lt;1ms) â†’ route to fallback for cooldown</span></div>
+            <div class="flow-arrow" aria-hidden="true">â†’</div>
             <div class="flow-box"><strong>HALF-OPEN (Probe)</strong><span>Send 1 trial call after cooldown; success resets to CLOSED, fail trips OPEN</span></div>
           </div>
         </div>
         <ul>
           <li><strong>Quality/schema fallback:</strong> if a cheap fast model fails Pydantic validation or returns low confidence, escalate that single request to a stronger secondary model.</li>
           <li><strong>Hedged requests (for strict p99 SLOs):</strong> if the primary call hasn't streamed its first token by e.g. 900ms, fire a parallel backup call and return whichever finishes first (canceling the slower one). Slashes tail p99 waits while only doubling cost on the slowest ~5% of calls.</li>
-          <li><strong>Degraded mode:</strong> if all providers fail, return cached results, queue non-urgent background work, or show an honest “temporarily unavailable” message.</li>
+          <li><strong>Degraded mode:</strong> if all providers fail, return cached results, queue non-urgent background work, or show an honest â€œtemporarily unavailableâ€ message.</li>
         </ul>
       </div>
 
@@ -112,7 +112,7 @@
           <li><strong>Fast/Mini tier:</strong> spam filtering, intent routing, simple JSON extraction (cheap, sub-second TTFT).</li>
           <li><strong>Workhorse tier:</strong> standard RAG grounded synthesis and single-domain tool use.</li>
           <li><strong>Frontier/Reasoning tier:</strong> complex multi-file coding, planning, or escalated edge cases.</li>
-          <li><strong>Mandatory evaluation rule:</strong> every fallback model in a tier must pass your golden eval and strict-JSON tests beforehand—routing to an untested backup model causes silent formatting outages.</li>
+          <li><strong>Mandatory evaluation rule:</strong> every fallback model in a tier must pass your golden eval and strict-JSON tests beforehandâ€”routing to an untested backup model causes silent formatting outages.</li>
         </ul>
       </div>
 
@@ -120,12 +120,12 @@
       <div class="subtopic-card">
         <h3><span class="sub-num">6.6</span> Safe cache keys &amp; Singleflight deduplication</h3>
         <ul>
-          <li><strong>Mandatory key dimensions:</strong> an exact response cache key must hash <code>tenant_id</code>, user <code>acl_scope</code>, <code>model</code>, <code>prompt_version</code>, <code>schema_version</code>, temperature, retrieved <code>doc_hashes</code>, and canonical messages—never just the raw question string!</li>
-          <li><strong>Singleflight deduplication:</strong> suppose a notification triggers 50 teammates to open and summarize the same quarterly PDF at the same second. Singleflight tracks active in-flight hashes so Request #1 runs the LLM call and Requests #2–50 await that single promise—cutting burst load 50&times;.</li>
+          <li><strong>Mandatory key dimensions:</strong> an exact response cache key must hash <code>tenant_id</code>, user <code>acl_scope</code>, <code>model</code>, <code>prompt_version</code>, <code>schema_version</code>, temperature, retrieved <code>doc_hashes</code>, and canonical messagesâ€”never just the raw question string!</li>
+          <li><strong>Singleflight deduplication:</strong> suppose a notification triggers 50 teammates to open and summarize the same quarterly PDF at the same second. Singleflight tracks active in-flight hashes so Request #1 runs the LLM call and Requests #2â€“50 await that single promiseâ€”cutting burst load 50&times;.</li>
           <li><strong>Write idempotency:</strong> attach deterministic keys on batch or side-effecting tool retries so duplicate charges/tickets never fire.</li>
         </ul>
       </div>
-      <div class="code-label"><span>Python · zero-leakage exact cache key</span><span>1.2.6</span></div>
+      <div class="code-label"><span>Python Â· zero-leakage exact cache key</span><span>1.2.6</span></div>
       <pre><code>import hashlib, json
 
 def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_hash: str, msgs: list) -&gt; str:
@@ -150,14 +150,14 @@ def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_h
           <li>Prefix caching requires a byte-identical prefix; any early edit invalidates it.</li>
           <li>Semantic caching is risky for negation, IDs, policy, permissions, and sensitive data.</li>
           <li>Use batch/async APIs for offline work; map results by item ID.</li>
-          <li>Circuit breaker states: CLOSED → OPEN → HALF_OPEN; fallback only to evaluated models.</li>
+          <li>Circuit breaker states: CLOSED â†’ OPEN â†’ HALF_OPEN; fallback only to evaluated models.</li>
           <li>Bound retries; do not retry non-idempotent writes.</li>
           <li>Audit stale hits, tenant isolation, and fallback quality.</li>
         </ul>
       </div>
 
       <div class="callout">
-        <strong>Interview one-liner:</strong> “Use ACL-isolated exact caching and byte-identical prefix caching for 50–90% savings; avoid naive semantic caching where negation or IDs flip meaning; push async jobs to 50%-off Batch APIs; and wrap providers in circuit breakers + evaluated fallback cascades.”
+        <strong>Interview one-liner:</strong> â€œUse ACL-isolated exact caching and byte-identical prefix caching for 50â€“90% savings; avoid naive semantic caching where negation or IDs flip meaning; push async jobs to 50%-off Batch APIs; and wrap providers in circuit breakers + evaluated fallback cascades.â€
       </div>
 
       <div class="callout blue">
@@ -181,8 +181,8 @@ def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_h
       <details class="qa">
         <summary>2. Explain prefix/prompt caching and what invalidates a cached prefix.<span class="qmeta">Reported at Moonshot AI / Character.AI</span></summary>
         <div class="answer"><ul>
-          <li>Reuses KV tensors for exact matching prefixes above ~1,024 tokens across a 5–60 min TTL.</li>
-          <li>Any byte edit early in tools, system prompt, or history invalidates everything downstream—keep <code>Tools &rarr; Static System &rarr; Tail</code> order.</li>
+          <li>Reuses KV tensors for exact matching prefixes above ~1,024 tokens across a 5â€“60 min TTL.</li>
+          <li>Any byte edit early in tools, system prompt, or history invalidates everything downstreamâ€”keep <code>Tools &rarr; Static System &rarr; Tail</code> order.</li>
         </ul></div>
       </details>
       <details class="qa">
@@ -226,7 +226,7 @@ def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_h
       <details class="qa">
         <summary>4. What are the risks of batching LLM requests?</summary>
         <div class="answer"><ul>
-          <li>Partial failures, response-order mismatch, slow-item tail stalls, and burst 429s—map by ID, isolate per-item retries, and use Batch APIs for async jobs.</li>
+          <li>Partial failures, response-order mismatch, slow-item tail stalls, and burst 429sâ€”map by ID, isolate per-item retries, and use Batch APIs for async jobs.</li>
         </ul></div>
       </details>
 
@@ -244,9 +244,10 @@ def cache_key(tenant_id: str, acl: list[str], model: str, prompt_ver: str, doc_h
       <div id="prevnext" class="prevnext"></div>
     </main>
   </div>
-  <footer class="footer">Chapter 1.2 · 1.2.6 Caching, batching &amp; fallback models</footer>
+  <footer class="footer">Chapter 1.2 Â· 1.2.6 Caching, batching &amp; fallback models</footer>
   <script src="../shared/site-core.js"></script>
-  <script src="highlighter.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
   <script src="nav.js"></script>
 </body>
 </html>

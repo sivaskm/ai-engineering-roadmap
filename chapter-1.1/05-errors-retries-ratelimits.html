@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.5 Error Handling, Retries &amp; Rate Limiting | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="05">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.5</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Error handling, retries, rate limiting</h1>
+      <p class="lede">Upstream LLM providers return 429 rate limits, 503 overload spikes, and sudden timeouts—while abusive callers can drain your API bill in minutes. A clean backend maps errors cleanly into stable HTTP contracts, retries safely with jitter, and bounds inbound traffic.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> safe error payloads → typed exception hierarchy → upstream error mapping → exponential backoff + jitter → inbound rate limiting → retry &amp; circuit-breaker logging.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Typed exception hierarchy</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Safe, actionable errors</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Mapping provider errors</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Exponential backoff + jitter</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Rate limiting (slowapi / bucket)</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Upstream 429 &amp; 5xx handling</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Retry &amp; breaker logs</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Typed exception hierarchy &amp; global handlers</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.1</span> One base class instead of scattered <code>try/except</code> HTTP blocks</h3>
+        <p>If every router manually catches errors and returns ad-hoc dicts, your client error formats drift fast. Instead, create a small hierarchy inheriting from a shared <code>AppError</code> base class and register <strong>one</strong> <code>@app.exception_handler(AppError)</code> at startup:</p>
+
+        <div class="code-label"><span>Python · Typed exception hierarchy + single global FastAPI handler</span><span>step 1</span></div>
+        <pre><code>from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+class AppError(Exception):
+    status_code = 500
+    error_code = "INTERNAL_ERROR"
+    def __init__(self, message: str = "Unexpected server error"):
+        self.message = message
+
+class UpstreamRateLimitError(AppError):
+    status_code = 503
+    error_code = "UPSTREAM_RATE_LIMITED"
+
+class ClientQuotaError(AppError):
+    status_code = 429
+    error_code = "RATE_LIMIT_EXCEEDED"
+
+app = FastAPI()
+
+@app.exception_handler(AppError)
+async def app_error_handler(request: Request, exc: AppError):
+    req_id = getattr(request.state, "request_id", None)
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"error_code": exc.error_code, "message": exc.message, "request_id": req_id},
+    )</code></pre>
+      </div>
+
+      <h2 id="s2">2. Returning safe, actionable errors without leaking internals</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.2</span> Helpful to users, opaque to attackers</h3>
+        <div class="example-strip">
+          <div><strong>Safe &amp; actionable:</strong> <code>{"error_code": "UPSTREAM_TIMEOUT", "message": "Generation timed out. Please retry.", "request_id": "req_8f2a"}</code> — user knows what to do; engineer can grep <code>req_8f2a</code>.</div>
+          <div class="bad"><strong>Internal leak:</strong> returning <code>str(exc)</code> directly—can expose SQL queries, internal VPC URLs, stack traces, or raw OpenAI API keys in headers.</div>
+        </div>
+      </div>
+
+      <h2 id="s3">3. Mapping provider errors to stable HTTP responses</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.3</span> Don't forward upstream 401/429 raw to end users</h3>
+        <p>Think carefully about whose fault an upstream error is! If OpenAI returns <code>401 Unauthorized</code> because <em>your</em> server API key expired, returning <code>401</code> to your frontend user logs them out of their account! Translate upstream failures to what makes sense for your API contract:</p>
+        <table>
+          <thead><tr><th>Upstream LLM error</th><th>Retryable?</th><th>HTTP response you return</th></tr></thead>
+          <tbody>
+            <tr><td><code>400 Bad Request</code> (context too long / invalid schema)</td><td>No</td><td><code>400</code> or <code>422</code> with safe hint (e.g., prompt too long).</td></tr>
+            <tr><td><code>401 / 403</code> (your vendor key / quota invalid)</td><td>No</td><td><code>502 Bad Gateway</code> or <code>503</code> (alert on-call immediately; never send 401 to user).</td></tr>
+            <tr><td><code>429</code> / <code>500</code> / <code>502</code> / <code>503</code></td><td>Yes (bounded)</td><td>Retry first; if still failing, return <code>503 Service Unavailable</code> (+ <code>Retry-After</code>).</td></tr>
+            <tr><td><code>httpx.ReadTimeout</code> / <code>ConnectTimeout</code></td><td>Yes (bounded)</td><td>Return <code>504 Gateway Timeout</code> if budget exhausted.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="s4">4. Exponential backoff with jitter &amp; retries</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.4</span> Why jitter prevents the retry storm</h3>
+        <p>If 500 users fail at 12:00:00 and every worker retries cleanly at 1s, 2s, and 4s, they slam the recovering provider in synchronized waves (the <strong>thundering herd</strong> problem). Adding random <strong>full jitter</strong> spreads retries across the window, and a hard <code>total_deadline</code> guarantees retries never blow past your user SLO.</p>
+
+        <div class="code-label"><span>Python · Transient-only retry with Retry-After + full jitter</span><span>step 2</span></div>
+        <pre><code>import asyncio, random, time
+
+RETRYABLE = {429, 500, 502, 503, 504}
+
+async def retry_with_jitter(call_fn, max_attempts=3, base_s=0.25, cap_s=4.0, deadline_s=8.0):
+    started = time.monotonic()
+    for attempt in range(max_attempts):
+        try:
+            return await call_fn()
+        except UpstreamTransientError as err:
+            if err.status not in RETRYABLE or attempt == max_attempts - 1:
+                raise
+            exp_cap = min(cap_s, base_s * (2 ** attempt))
+            delay = err.retry_after if err.retry_after is not None else random.uniform(0, exp_cap)
+            if (time.monotonic() - started) + delay &gt;= deadline_s:
+                raise
+            await asyncio.sleep(delay)</code></pre>
+      </div>
+
+      <h2 id="s5">5. Rate limiting with <code>slowapi</code> or a token bucket</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.5</span> Protecting your API &amp; GPU budget from bursts</h3>
+        <ul>
+          <li><strong><code>slowapi</code>:</strong> a drop-in FastAPI library using decorators (<code>@limiter.limit("20/minute")</code>) and <code>app.add_exception_handler(RateLimitExceeded, ...)</code>. Uses memory for single-worker dev, or a <code>storage_uri="redis://..."</code> in production.</li>
+          <li><strong>Token bucket algorithm:</strong> holds up to <code>capacity</code> tokens and refills at <code>rate</code> tokens/sec—allowing short legitimate bursts while enforcing a steady long-term cap (ideal for both request-per-minute and <em>tokens-per-minute</em> limits!).</li>
+          <li><strong>Single worker vs. multi-worker:</strong> an in-memory Python dict only protects 1 process—with <code>--workers 4</code>, callers get 4× the limit unless backed by shared <strong>Redis</strong>.</li>
+        </ul>
+      </div>
+
+      <h2 id="s6">6. Handling upstream 429 &amp; 5xx gracefully</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.6</span> Respect <code>Retry-After</code> + protect with circuit breakers</h3>
+        <ul>
+          <li><strong>Read <code>Retry-After</code>:</strong> providers attach seconds telling you how long to wait—sleeping less just burns your retry attempts on more 429s.</li>
+          <li><strong>Idempotency on writes:</strong> only auto-retry POST endpoints that are read/pure generation—or attach an idempotency key so retries don't double-charge or send duplicate emails.</li>
+          <li><strong>Open a circuit breaker on sustained 5xx:</strong> once 5 consecutive calls fail (or error rate crosses a threshold), fast-fail to fallback/queue instead of waiting 3× timeout on every request.</li>
+        </ul>
+      </div>
+
+      <h2 id="s7">7. Logging retries &amp; circuit-breaker state transitions</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">5.7</span> Measure recovery behavior in production</h3>
+        <p>Log structured events on every retry and every state edge transition—never silently catch and retry without telemetry:</p>
+        <ul>
+          <li><strong>Retry event:</strong> log <code>request_id</code>, <code>attempt</code>, <code>upstream_status</code>, <code>delay_ms</code>, and <code>remaining_budget_ms</code>.</li>
+          <li><strong>Breaker state transition:</strong> emit a warning/metric only when state changes (<code>CLOSED → OPEN</code>, <code>OPEN → HALF_OPEN</code>, <code>HALF_OPEN → CLOSED</code>) to prevent log floods during outages.</li>
+        </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Inherit custom exceptions from one <code>AppError</code> base and render uniform JSON with <code>request_id</code>.</li>
+          <li>Translate vendor 401/403/5xx into <code>502</code>/<code>503</code>/<code>504</code>—never leak raw stack traces or expose 401 to log users out.</li>
+          <li>Retry only <code>429</code>/<code>5xx</code>/timeouts, honoring <code>Retry-After</code>, full jitter, and a total deadline.</li>
+          <li>Rate-limit inbound callers via <code>slowapi</code> or token buckets backed by Redis across multiple workers.</li>
+          <li>Log retry attempts and circuit-breaker state transitions cleanly.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “I map provider failures through one typed exception hierarchy with safe JSON error bodies, retry only transient 429/5xx errors using <code>Retry-After</code> and full jitter inside a hard deadline, and enforce Redis-backed token buckets so multi-worker deployments share accurate rate limits.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/03_async_streaming_retries_ratelimit.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 3</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. Your LLM provider intermittently returns 429 and 5xx. Design a retry and rate-limiting strategy with exponential backoff and jitter.<span class="qmeta">Reported at Amazon</span></summary>
+        <div class="answer">
+          <p>First classify failures: retry only transient <code>429</code>, <code>500/502/503/504</code>, and network timeouts—fail fast on <code>400</code> or <code>401</code>. Honor any <code>Retry-After</code> header, otherwise compute capped exponential backoff with full jitter (<code>random.uniform(0, min(cap, base * 2**attempt))</code>), strictly bounded by a total request deadline (e.g., 8s) and max attempts (e.g., 3). Pair retries with an outbound/tenant token bucket backed by Redis and a circuit breaker so sustained 5xx outages trip open and route to a fallback instead of piling up retries.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. Design the error-handling layer for a public LLM API: exception hierarchy, HTTP status mapping, and client-safe error bodies.<span class="qmeta">System design round</span></summary>
+        <div class="answer">
+          <p>Create an <code>AppError</code> base exception plus domain subclasses (<code>ValidationError</code>, <code>QuotaError</code>, <code>UpstreamTimeoutError</code>) handled by one global <code>@app.exception_handler</code> returning <code>{"error_code", "message", "request_id"}</code>. Map upstream 429/5xx to <code>503</code>, upstream timeouts to <code>504</code>, and upstream 401 (our vendor key) to <code>502</code>—keeping stack traces and upstream URLs strictly in server logs keyed by <code>request_id</code>.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. Why does an in-memory slowapi limiter break when you deploy FastAPI with --workers 4?</summary>
+        <div class="answer">
+          <p>Each worker is a separate OS process with its own memory dict, so a limit of 10 req/min actually lets a caller hit 40 req/min across round-robin workers. Configure Redis as the shared limiter storage in production.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Exceptions:</strong> base <code>AppError</code> + one global handler returning stable JSON + <code>request_id</code>.</li>
+          <li><strong>Mapping:</strong> upstream 401 → 502; upstream 429/5xx → retry then 503; timeout → 504.</li>
+          <li><strong>Backoff:</strong> full jitter + <code>Retry-After</code> + hard total deadline.</li>
+          <li><strong>Limits:</strong> Redis-backed <code>slowapi</code> / token bucket across workers.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> forwarding OpenAI <code>401</code> raw to end users (logging them out), retrying <code>400</code> bad payloads, retrying without jitter or total deadline, and deploying in-memory rate limits behind 4 Uvicorn workers.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.5 Error handling, retries, rate limiting</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

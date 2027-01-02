@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.7 Structured Logs with Request IDs | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="07">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.7</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Structured logs with request IDs</h1>
+      <p class="lede">Plain <code>print("error")</code> statements become unreadable soup as soon as 50 async requests run at the same time. Structured JSON logs bound to a <code>contextvars</code> request ID let you filter every retry, latency spike, and trace ID for one user call cleanly—without logging raw PII or prompts.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> log levels &amp; JSON fields → async-safe <code>contextvars</code> middleware → propagating across tasks &amp; retries → PII/prompt redaction → OpenTelemetry trace IDs &amp; sampling.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Structured logs &amp; levels</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Request-ID middleware</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>JSON logs with latency &amp; context</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Correlate across async tasks</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>Avoid logging PII &amp; prompts</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>OpenTelemetry &amp; log sinks</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Sampling &amp; retention</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Structured logging &amp; log levels</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.1</span> Log machine-queryable events, not prose sentences</h3>
+        <p>Log aggregators (Datadog, Loki, CloudWatch) parse JSON lines so you can filter instantly with queries like <code>status_code=503 model="gpt-5.4-mini"</code>. Keep levels disciplined:</p>
+        <ul>
+          <li><strong><code>DEBUG</code>:</strong> verbose diagnostic steps (disabled by default in prod).</li>
+          <li><strong><code>INFO</code>:</strong> one clean wide summary event per request or milestone (started/completed, status, latency, tokens).</li>
+          <li><strong><code>WARNING</code>:</strong> recoverable degradation (upstream 429 retry, fallback model triggered).</li>
+          <li><strong><code>ERROR</code>:</strong> failed request needing attention or alerting.</li>
+        </ul>
+      </div>
+
+      <h2 id="s2">2. Request-ID middleware &amp; correlation</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.2</span> Why <code>threading.local()</code> fails and <code>contextvars</code> works</h3>
+        <p>In an async FastAPI worker, one OS thread jumps rapidly between 100 concurrent requests whenever an <code>await</code> happens. Using Python's <code>threading.local()</code> mixes user A's ID into user B's logs! Python's <strong><code>contextvars.ContextVar</code></strong> (used by <code>structlog.contextvars</code> and <code>asgi-correlation-id</code>) ties state to each async execution flow automatically.</p>
+      </div>
+
+      <h2 id="s3">3. Emitting JSON logs with trace, latency &amp; context fields</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.3</span> Minimal production-ready JSON middleware</h3>
+        <div class="code-label"><span>Python · contextvars request-ID + timing + PII redaction</span><span>step 1</span></div>
+        <pre><code>import contextvars, json, logging, time, uuid
+from fastapi import FastAPI, Request
+
+request_id_var: contextvars.ContextVar[str] = contextvars.ContextVar("request_id", default="-")
+SENSITIVE = {"password", "authorization", "api_key", "token", "prompt", "ssn"}
+
+def redact(obj):
+    if isinstance(obj, dict):
+        return {k: ("[REDACTED]" if k.lower() in SENSITIVE else redact(v)) for k, v in obj.items()}
+    return obj
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record):
+        payload = {"ts": self.formatTime(record), "level": record.levelname,
+                   "request_id": request_id_var.get(), "msg": record.getMessage()}
+        if hasattr(record, "extra"):
+            payload.update(redact(record.extra))
+        return json.dumps(payload)
+
+app = FastAPI()
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:12]
+    token = request_id_var.set(rid)
+    start = time.perf_counter()
+    try:
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = rid
+        latency_ms = round((time.perf_counter() - start) * 1000, 1)
+        return response
+    finally:
+        request_id_var.reset(token)</code></pre>
+      </div>
+
+      <h2 id="s4">4. Correlating logs across async tasks &amp; retries</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.4</span> Propagating context horizontally and vertically</h3>
+        <ul>
+          <li><strong>Inside the same process:</strong> <code>asyncio.create_task(...)</code> and <code>asyncio.TaskGroup</code> automatically copy the current <code>ContextVar</code> context—so helper calls and retries automatically inherit <code>request_id</code> without passing it through 10 function parameters.</li>
+          <li><strong>Across services / retries:</strong> pass <code>X-Request-ID</code> (and OpenTelemetry's <code>traceparent</code>) in outbound <code>httpx</code> headers, and log the vendor's returned request ID (<code>x-request-id</code>) alongside yours!</li>
+        </ul>
+      </div>
+
+      <h2 id="s5">5. Avoiding PII, prompts &amp; secrets in logs</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.5</span> Telemetry shouldn't become an unencrypted data breach</h3>
+        <div class="example-strip">
+          <div><strong>Safe metadata:</strong> <code>request_id</code>, <code>tenant_id</code>, <code>prompt_len_chars</code>, <code>tokens_in/out</code>, <code>latency_ms</code>, <code>finish_reason</code>, <code>retry_count</code>.</div>
+          <div class="bad"><strong>Privacy / security hazard:</strong> logging full raw prompts, retrieved HR/medical documents, emails, or bearer headers directly to shared stdout logs.</div>
+        </div>
+        <p class="small">If debugging requires capturing sample prompts under an opt-in audit policy, store them encrypted in dedicated access-controlled storage with short TTLs—not general application logs.</p>
+      </div>
+
+      <h2 id="s6">6. Integrating OpenTelemetry &amp; structured log sinks</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.6</span> Connecting logs to distributed traces</h3>
+        <p>Write JSON logs straight to <code>stdout</code> (12-factor pattern—let Kubernetes/Docker log agents ship them to CloudWatch, Datadog, or Loki rather than writing local disk files). With <strong><code>FastAPIInstrumentor.instrument_app(app)</code></strong> and <code>structlog</code>, inject <code>trace_id</code> and <code>span_id</code> from <code>opentelemetry.trace.get_current_span()</code> into every JSON log line so clicking one slow trace shows all matching logs.</p>
+      </div>
+
+      <h2 id="s7">7. Defining sampling &amp; retention for high volume</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">7.7</span> Don't let log bills exceed your LLM bills</h3>
+        <ul>
+          <li><strong>Noisy healthchecks:</strong> skip or downgrade <code>GET /health</code> logs (or sample 1%)—otherwise load balancers flood 50% of your log quota with useless <code>200 OK</code> lines.</li>
+          <li><strong>Head vs. tail sampling:</strong> keep <strong>100% of errors, slow p95 traces, and warnings</strong> (tail-based sampling) while sampling routine <code>200 OK</code> traces (e.g., 5–10%) at high traffic.</li>
+          <li><strong>Tiered retention:</strong> hot searchable logs for 7–30 days; compressed cold S3/GCS archive only if compliance requires longer.</li>
+        </ul>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li>Emit single-line JSON logs to <code>stdout</code> with consistent fields and disciplined log levels.</li>
+          <li>Use <code>contextvars</code> middleware to generate/echo <code>X-Request-ID</code> cleanly across async tasks.</li>
+          <li>Reset <code>ContextVar</code> tokens in <code>finally:</code> blocks so IDs never bleed across pooled state.</li>
+          <li>Inject OpenTelemetry <code>trace_id</code>/<code>span_id</code> and log upstream provider request IDs too.</li>
+          <li>Redact PII, secrets, and raw user prompts before logs hit stdout.</li>
+          <li>Sample noisy healthchecks and retain 100% of failures while capping normal trace volume.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “I emit single-line JSON logs to stdout via <code>structlog</code> + <code>contextvars</code> middleware so every concurrent async coroutine, retry, and OpenTelemetry trace shares one <code>request_id</code> and <code>trace_id</code>—while recursively redacting PII, secrets, and raw prompts.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/04_secrets_logging_and_docker_configs.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 4</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. How do you propagate a request ID and correlate structured JSON logs across an async FastAPI request?<span class="qmeta">Reported at Startup</span></summary>
+        <div class="answer">
+          <p>Use HTTP middleware that reads an incoming <code>X-Request-ID</code> (or generates a UUID) and stores it in a Python <code>contextvars.ContextVar</code> (or <code>asgi-correlation-id</code> + <code>structlog.contextvars</code>), returning <code>X-Request-ID</code> on the response and resetting the token in <code>finally</code>. Because asyncio automatically copies contextvars into <code>create_task</code> and awaited coroutines, every service log, retry log, and OpenTelemetry <code>trace_id</code>/<code>span_id</code> ties back to one request cleanly.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. Why does threading.local() cause subtle data bugs in FastAPI async endpoints?</summary>
+        <div class="answer">
+          <p>One OS thread runs dozens of concurrent async requests interleaved across <code>await</code> suspension points. All coroutines on that thread overwrite the same <code>threading.local()</code> slot, mixing Request A's ID into Request B's logs.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. Why emit wide JSON logs to stdout instead of writing rotating log files inside Docker?</summary>
+        <div class="answer">
+          <p>Containers are ephemeral—logs written inside a container vanish on restart and can fill overlay disk space. Writing structured JSON lines to stdout lets Docker/Kubernetes collectors ship and rotate logs centrally.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Correlation:</strong> <code>contextvars</code> + <code>X-Request-ID</code> middleware + OTel <code>trace_id</code>.</li>
+          <li><strong>Format:</strong> single-line JSON to stdout; log latency, tokens, model, stop reason, errors.</li>
+          <li><strong>Privacy:</strong> recursive redaction filter removes keys/PII/raw prompts before serialization.</li>
+          <li><strong>Cost control:</strong> mute/sample <code>/health</code> noise; tail-sample routine 200s, keep 100% errors.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> using <code>threading.local()</code> in async apps, logging full user prompts/API keys in debug dumps, flooding log bills with un-sampled <code>/health</code> 200s, and forgetting to reset <code>ContextVar</code> in <code>finally</code>.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.7 Structured logs with request IDs</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

@@ -16,15 +16,23 @@
   };
   var TYPE_WORDS = {
     "str": 1, "int": 1, "float": 1, "bool": 1, "dict": 1, "list": 1, "tuple": 1, "set": 1,
-    "object": 1, "Exception": 1, "ValueError": 1, "TimeoutError": 1, "ValidationError": 1,
+    "object": 1, "Exception": 1, "ValueError": 1, "TimeoutError": 1, "RuntimeError": 1,
+    "ValidationError": 1, "RequestValidationError": 1, "CancelledError": 1,
     "APIStatusError": 1, "APITimeoutError": 1, "RateLimitError": 1,
-    "BaseModel": 1, "Field": 1, "Literal": 1, "Protocol": 1, "Any": 1, "Optional": 1,
-    "dataclass": 1, "asyncio": 1, "httpx": 1, "jiter": 1, "json": 1, "OpenAI": 1, "AsyncOpenAI": 1,
+    "BaseModel": 1, "BaseSettings": 1, "SettingsConfigDict": 1, "SecretStr": 1,
+    "Field": 1, "Literal": 1, "Annotated": 1, "Discriminator": 1, "TypedDict": 1,
+    "Generic": 1, "TypeVar": 1, "Self": 1, "Protocol": 1, "Any": 1, "Optional": 1,
+    "FastAPI": 1, "APIRouter": 1, "Depends": 1, "HTTPException": 1, "Request": 1, "Response": 1,
+    "JSONResponse": 1, "StreamingResponse": 1, "TestClient": 1, "ASGITransport": 1, "AsyncClient": 1,
+    "dataclass": 1, "asynccontextmanager": 1, "contextvars": 1, "TaskGroup": 1,
+    "asyncio": 1, "anyio": 1, "httpx": 1, "respx": 1, "pytest": 1, "asyncpg": 1,
+    "slowapi": 1, "Limiter": 1, "structlog": 1, "uvicorn": 1, "logging": 1,
+    "jiter": 1, "json": 1, "os": 1, "sys": 1, "OpenAI": 1, "AsyncOpenAI": 1,
     "Anthropic": 1, "AsyncAnthropic": 1, "genai": 1, "types": 1, "Counter": 1, "re": 1,
     "hashlib": 1, "time": 1, "random": 1, "math": 1
   };
 
-  /** Single-pass Python/JSON tokenizer using VS Code Dark+ token classes. */
+  /** Single-pass Python/JSON/Dockerfile tokenizer using VS Code Dark+ token classes. */
   function highlightCode(source) {
     var tokenRe = /(#[^\n]*)|((?:f|r|b|fr|rf)?"""[\s\S]*?"""|(?:f|r|b|fr|rf)?'''[\s\S]*?''')|((?:f|r|b|fr|rf)?"(?:\\.|[^"\\\n])*"|(?:f|r|b|fr|rf)?'(?:\\.|[^'\\\n])*')|(@[A-Za-z_][A-Za-z0-9_\.]*)|\b(\d+(?:_\d+)*(?:\.\d+)?)\b|\b([A-Za-z_][A-Za-z0-9_]*)\b/g;
     var out = "";

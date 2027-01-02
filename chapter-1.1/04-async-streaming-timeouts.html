@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.4 Async, Streaming &amp; Timeouts | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="04">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.4</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Async, streaming, timeouts</h1>
+      <p class="lede">AI backends spend 95% of their wall-clock time waiting on remote LLM GPUs and databases. Async I/O lets one worker serve hundreds of concurrent waits simultaneously, while SSE streaming, multi-hop timeouts, backpressure, and disconnect cancellation keep slow or abandoned streams from exhausting your server.</p>
+      <div class="meta-row">
+        <span class="badge score-4">Importance 4/5 · strong</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> coroutines &amp; event loop → non-blocking <code>httpx</code> &amp; <code>asyncpg</code> → SSE token streaming → multi-hop timeouts → backpressure &amp; disconnect cancellation → sync vs. async benchmark.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Coroutines &amp; event loop</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>SSE token streaming</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Multi-hop timeouts</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Backpressure &amp; slow consumers</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>httpx &amp; asyncpg pools</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Benchmark sync vs. async</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Client disconnect cancellation</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Coroutines, tasks &amp; the event loop</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.1</span> How one thread handles hundreds of waits</h3>
+        <ul>
+          <li><strong>Coroutine (<code>async def</code>):</strong> a pauseable function that runs until it hits <code>await</code>.</li>
+          <li><strong>Event loop:</strong> the scheduler inside Uvicorn that suspends one waiting coroutine (waiting on OpenAI/Postgres sockets) and lets another request run immediately on the same OS thread.</li>
+          <li><strong>Task (<code>asyncio.create_task</code>):</strong> wraps a coroutine so it starts running concurrently on the loop while you do other work (or gather results with <code>asyncio.gather</code> / <code>TaskGroup</code>).</li>
+        </ul>
+      </div>
+
+      <h2 id="s2">2. Streaming LLM tokens via SSE or chunked responses</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.2</span> Why SSE beats waiting for the full 10-second reply</h3>
+        <p>Without streaming, a user waits in silence until the last token finishes. With <strong>Server-Sent Events (SSE)</strong> over a standard HTTP response (<code>text/event-stream</code>), FastAPI yields each token chunk as <code>data: ...\n\n</code> as soon as it arrives.</p>
+        <ul>
+          <li><strong>Disable proxy buffering:</strong> set <code>headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}</code> so Nginx/proxies forward chunks immediately instead of waiting for a full 4 KB buffer.</li>
+          <li><strong>Structured events:</strong> send <code>event: token</code> / <code>event: done</code> / <code>event: error</code> frames so frontends don't choke if an upstream failure occurs mid-stream (since HTTP status <code>200</code> was already sent!).</li>
+        </ul>
+      </div>
+
+      <h2 id="s3">3. Setting client and server timeouts at every hop</h2>
+
+      <div class="concept-diagram" role="img" aria-label="Timeout ladder showing Edge proxy timeout greater than App deadline, greater than httpx connect/read timeouts and Postgres statement timeout.">
+        <span class="concept-label">Every hop needs a deadline (outer &gt; inner)</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>1. Reverse proxy / ALB</strong><span>e.g., 65s idle / response timeout</span></div>
+          <div class="flow-arrow" aria-hidden="true">&gt;</div>
+          <div class="flow-box"><strong>2. App request budget</strong><span>e.g., 30s total stream / call deadline</span></div>
+          <div class="flow-arrow" aria-hidden="true">&gt;</div>
+          <div class="flow-box"><strong>3. Upstream httpx + DB</strong><span><code>connect=3s</code>, <code>read=15s</code>, DB <code>statement_timeout=2s</code></span></div>
+        </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.3</span> Granular <code>httpx.Timeout</code> vs. default traps</h3>
+        <p>Never rely on infinite defaults—and be careful with single-number timeouts on long streams! <code>httpx.Timeout(connect=3.0, read=15.0, write=5.0, pool=2.0)</code> gives fast failure if TCP hangs (<code>connect=3s</code>) while allowing up to <code>15s</code> silence between streamed chunks (<code>read=15s</code>)—paired with an outer total deadline like <code>asyncio.timeout(30.0)</code> (Python 3.11+).</p>
+      </div>
+
+      <h2 id="s4">4. Backpressure &amp; slow consumers</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.4</span> Preventing memory blowups on slow 3G clients</h3>
+        <p>If your upstream model pushes tokens at 120 tokens/sec while a user's phone on poor cellular reads at 5 chunks/sec, naive background buffering grows RAM without bound.</p>
+        <ul>
+          <li><strong>Direct generator pull:</strong> yielding straight from <code>async for chunk in upstream.aiter_text(): yield ...</code> applies natural TCP backpressure—the ASGI server pauses pulling the next chunk when the socket send buffer fills.</li>
+          <li><strong>Bounded queue for decoupled producers:</strong> if you use a background producer task feeding an SSE generator, always use <code>asyncio.Queue(maxsize=64)</code> (never unbounded <code>Queue()</code>) and drop/close slow dead consumers.</li>
+        </ul>
+      </div>
+
+      <h2 id="s5">5. Non-blocking I/O with <code>httpx</code> and <code>asyncpg</code></h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.5</span> Keep DB pool checkouts short during long streams</h3>
+        <p><code>asyncpg</code> is one of the fastest async PostgreSQL drivers in Python—often several times faster than sync drivers—but a common production outage happens when an SSE stream acquires a DB connection <em>before</em> streaming starts and holds it for 20 seconds while tokens dribble out. 100 concurrent chats drain a 20-connection DB pool immediately!</p>
+        <div class="example-strip">
+          <div><strong>Short checkout:</strong> acquire connection → run 5ms query → exit <code>async with pool.acquire()</code> → <em>then</em> open the 10-second LLM stream.</div>
+          <div class="bad"><strong>Pool starvation:</strong> wrapping the entire <code>async for token in llm_stream:</code> loop inside <code>async with pool.acquire():</code> locks a Postgres connection per active chat user.</div>
+        </div>
+      </div>
+
+      <h2 id="s6">6. Benchmarking sync vs. async throughput</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.6</span> What actually gets faster under load</h3>
+        <ul>
+          <li><strong>1 request at a time:</strong> sync and async take practically identical time (both wait the exact same upstream LLM latency).</li>
+          <li><strong>200 concurrent I/O requests:</strong> a sync server with 40 threads bottlenecks after 40 simultaneous waits (total wall time ≈ 5× single latency), whereas one <code>async def</code> worker multiplexes all 200 sockets concurrently in roughly ~1× upstream latency.</li>
+          <li><strong>Important caveat:</strong> benchmark realistic payloads with <code>locust</code> or <code>k6</code>—and remember that CPU-heavy work (PDF OCR, local embedding inference) gains zero concurrency from <code>async def</code> alone.</li>
+        </ul>
+      </div>
+
+      <h2 id="s7">7. Propagating cancellation on client disconnect</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">4.7</span> Stop paying for upstream tokens after the user closes the tab</h3>
+        <p>When a user clicks "Stop generating" or closes their browser tab, continuing to stream and pay for 2,000 upstream LLM tokens wastes money and worker slots. FastAPI gives two cooperating signals:</p>
+        <div class="code-label"><span>Python · SSE generator with timeout, clean pool &amp; disconnect cancellation</span><span>production</span></div>
+        <pre><code>import asyncio
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import StreamingResponse
+
+app = FastAPI()
+
+@app.post("/chat/stream")
+async def stream_chat(request: Request):
+    async def event_stream():
+        timeout = httpx.Timeout(connect=3.0, read=15.0, write=5.0, pool=2.0)
+        try:
+            async with asyncio.timeout(30.0):  # hard total stream deadline
+                async with httpx.AsyncClient(timeout=timeout) as client:
+                    async with client.stream("POST", "https://llm.internal/stream") as resp:
+                        async for line in resp.aiter_lines():
+                            if await request.is_disconnected():
+                                break  # closes upstream HTTP stream cleanly
+                            if line:
+                                yield f"data: {line}\n\n"
+        except asyncio.CancelledError:
+            raise  # mandatory: let ASGI server finalize task cancellation
+        except TimeoutError:
+            yield "event: error\ndata: {\"code\": \"UPSTREAM_TIMEOUT\"}\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )</code></pre>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li><code>async def</code> interleaves concurrent I/O waits on one thread; <code>await</code> is the yield point.</li>
+          <li>SSE streams need <code>text/event-stream</code>, <code>Cache-Control: no-cache</code>, and <code>X-Accel-Buffering: no</code>.</li>
+          <li>Configure both per-phase <code>httpx.Timeout</code> (connect/read/pool) and an outer total deadline.</li>
+          <li>Use backpressure (direct iterator pull or bounded <code>asyncio.Queue(maxsize=...)</code>).</li>
+          <li>Check out <code>asyncpg</code> connections only for the millisecond query—never across the whole SSE stream.</li>
+          <li>Check <code>await request.is_disconnected()</code> and always re-raise <code>asyncio.CancelledError</code>.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “For streaming LLM endpoints, I combine granular <code>httpx.Timeout</code> limits inside an outer <code>asyncio.timeout</code> deadline, avoid DB pool starvation by releasing <code>asyncpg</code> connections before streaming, enforce backpressure, and close the upstream socket immediately via <code>request.is_disconnected()</code> and re-raising <code>CancelledError</code>.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/03_async_streaming_retries_ratelimit.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 3</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. Design a POST endpoint that streams LLM tokens to the client. How do you handle timeouts, backpressure, and client disconnects?<span class="qmeta">Reported at Startup</span></summary>
+        <div class="answer">
+          <p>Return a <code>StreamingResponse</code> with <code>media_type="text/event-stream"</code> and <code>X-Accel-Buffering: no</code>. Enforce tiered timeouts: fast <code>connect</code> (3s), chunk-idle <code>read</code> (15s), and an outer <code>asyncio.timeout</code> total deadline, emitting an SSE <code>event: error</code> frame if triggered mid-stream. Apply backpressure by streaming chunk-by-chunk (or bounding any internal <code>asyncio.Queue(maxsize=...)</code>). On every chunk, check <code>await request.is_disconnected()</code> and let <code>async with</code> close the upstream HTTP client immediately while re-raising <code>asyncio.CancelledError</code>.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. Why should you NEVER catch asyncio.CancelledError without re-raising it?</summary>
+        <div class="answer">
+          <p>Swallowing <code>CancelledError</code> inside an ASGI generator hides client cancellation from Uvicorn/Starlette, leaks dangling tasks, prevents clean shutdown drains, and keeps upstream streams running.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. Why does async def speed up 200 concurrent LLM calls but not 1 call?</summary>
+        <div class="answer">
+          <p>Async does not make a GPU generate tokens faster; a single request still pays full network + model latency. Async wins under concurrency because one event loop overlaps hundreds of waiting sockets instead of blocking one OS thread per in-flight user.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>SSE headers:</strong> <code>text/event-stream</code>, <code>Cache-Control: no-cache</code>, <code>X-Accel-Buffering: no</code>.</li>
+          <li><strong>Timeouts:</strong> connect + read + pool on <code>httpx.Timeout</code> + outer total deadline.</li>
+          <li><strong>Pools:</strong> short <code>asyncpg</code> checkout; long shared <code>httpx.AsyncClient</code> in <code>lifespan</code>.</li>
+          <li><strong>Cancel:</strong> poll <code>request.is_disconnected()</code> and always re-raise <code>CancelledError</code>.</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> holding an <code>asyncpg</code> connection open during a 20s LLM stream, forgetting <code>X-Accel-Buffering: no</code> behind Nginx (making tokens arrive all at once), swallowing <code>CancelledError</code>, and setting no <code>read</code> timeout on streams.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.4 Async, streaming, timeouts</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

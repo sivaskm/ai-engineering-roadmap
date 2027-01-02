@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notebook Viewer &amp; Colab Launcher | Chapter 1.1</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="notebook">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span>Backend Hardening</a>
+      <a class="back-section-btn has-tooltip" href="../roadmap-app/index.html#/chapter/ch-1-1" data-tooltip="Return to Chapter 1.1 in Roadmap Tracker">
+        <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+        <span>Back to Section 1.1</span>
+      </a>
+    </div>
+    <div class="topbar-right">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/dashboard">Roadmap</a><span>/</span><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><a href="index.html">Tutorials</a><span>/</span><span>Notebook</span></nav>
+      <button type="button" class="theme-toggle-btn has-tooltip" id="theme-toggle" data-tooltip="Switch Light / Dark mode"></button>
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <p class="eyebrow">Interactive Colab Notebook Preview</p>
+      <h1 id="nb-title">Loading notebook…</h1>
+      <p class="lede" id="nb-subtitle">Preview all cells with VS Code highlighting below, download the <code>.ipynb</code> file, or launch in Google Colab.</p>
+
+      <div class="nb-launch-bar" id="nb-launch-bar">
+        <button type="button" class="colab-btn has-tooltip" id="launch-colab-btn" data-tooltip="Opens directly in Google Colab via GitHub (or downloads .ipynb locally)">
+          <svg class="btn-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5a4.5 4.5 0 0 1 7.7-3.2M13 7.5a4.5 4.5 0 0 1-7.7 3.2"/><path d="M10.5 3.5v2.2H8.3M5.5 12.5v-2.2h2.2"/></svg>
+          <span>Open in Google Colab</span>
+        </button>
+        <a class="colab-btn secondary has-tooltip" id="download-nb-btn" href="#" download data-tooltip="Download raw .ipynb file to your computer">
+          <span>Download .ipynb</span>
+        </a>
+        <a class="colab-btn secondary has-tooltip" id="back-blog-btn" href="index.html" data-tooltip="Open the matching topic blog tutorial" style="display:none">
+          <span>Read Topic Blog</span>
+        </a>
+      </div>
+
+      <div class="callout blue" id="colab-github-box">
+        <div>
+          <strong>How direct Colab opening works:</strong> Google Colab's cloud servers open <code>.ipynb</code> URLs directly from a public <strong>GitHub repo</strong> (<code>colab.research.google.com/github/...</code>). Without GitHub connected, clicking <strong>Open in Google Colab</strong> downloads the file and opens Colab's Upload dialog.
+          <div class="gh-config-row">
+            <label for="gh-repo-input">GitHub path (e.g. <code>owner/repo/blob/main</code>):</label>
+            <input id="gh-repo-input" type="text" placeholder="owner/repo/blob/main">
+            <button type="button" class="colab-btn small-btn has-tooltip" id="save-gh-btn" data-tooltip="Save GitHub repo prefix to open notebooks directly in Colab">Save GitHub Link</button>
+            <button type="button" class="colab-btn secondary small-btn has-tooltip" id="clear-gh-btn" data-tooltip="Clear custom GitHub prefix">Clear</button>
+          </div>
+          <p class="small" id="gh-status-msg" style="margin:6px 0 0;"></p>
+        </div>
+      </div>
+
+      <div id="nb-cells" class="nb-cells"></div>
+    </main>
+    <aside class="right-rail" id="right-rail" aria-label="Notebook outline and actions"></aside>
+  </div>
+  <footer class="footer">Chapter 1.1 · Interactive Notebook Viewer &amp; Colab Launcher</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+  <script src="../shared/notebook-viewer.js"></script>
+  <script src="notebook-viewer.js"></script>
+</body>
+</html>

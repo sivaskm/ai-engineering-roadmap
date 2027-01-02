@@ -211,7 +211,7 @@
   function renderTopicResources(topic) {
     if (!topic.blogUrl && !topic.notebookUrl) return "";
     var nbHref = topic.notebookUrl || "";
-    if (nbHref.indexOf("../chapter-1.2/colabs/") === 0) {
+    if (/^\.\.\/chapter-[^/]+\/colabs\/.+\.ipynb$/.test(nbHref)) {
       nbHref = Core.colabUrlFor(nbHref);
     }
     return '<div class="topic-resources">' +

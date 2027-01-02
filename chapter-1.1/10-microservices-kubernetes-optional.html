@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.10 Microservices &amp; Kubernetes at This Stage (Skip for Now) | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="10">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.10</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Microservices and Kubernetes at this stage <span class="small">(skip for now)</span></h1>
+      <p class="lede">Don't split a working FastAPI app into six microservices or write Helm charts while you are still shipping your first RAG or agent feature. Understand why a modular monolith wins first—plus the core Kubernetes mental model when your team eventually outgrows one container.</p>
+      <div class="meta-row">
+        <span class="badge">Importance 1/5 · skip for now</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> why modular monolith first → K8s Pods, Deployments, Services &amp; Ingress → FastAPI manifest + probes &amp; resource limits → when a service mesh fits → monolith vs. microservices trade-offs.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Modular monolith first</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Pods, Services, Deployments, Ingress</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>FastAPI K8s manifest</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Probes &amp; resource limits</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>When a service mesh fits</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Monolith vs. microservices</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Recognizing when a modular monolith is the right call</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">10.1</span> Ship clean Python modules in one deployable first</h3>
+        <p>A <strong>modular monolith</strong> keeps chat, retrieval, evals, and billing in separate Python packages with clean interfaces inside <em>one</em> FastAPI service. For a 1–15 engineer AI team, you get zero inter-service network latency, simple local debugging, one Docker image, and clean database transactions—while retaining the ability to peel off a heavy GPU/ingestion worker later when scale demands it.</p>
+      </div>
+
+      <h2 id="s2">2. Pods, Services, Deployments &amp; Ingress basics</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">10.2</span> The four Kubernetes building blocks</h3>
+        <table>
+          <thead><tr><th>Object</th><th>What it actually is</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Pod</strong></td><td>Smallest deployable unit—usually wraps 1 container with a temporary Pod IP.</td></tr>
+            <tr><td><strong>Deployment</strong></td><td>Maintains <em>N</em> Pod replicas, replaces crashed Pods, and handles zero-downtime rolling updates.</td></tr>
+            <tr><td><strong>Service</strong></td><td>Stable internal DNS name and virtual IP load-balancing traffic across ephemeral Pod IPs.</td></tr>
+            <tr><td><strong>Ingress</strong></td><td>Edge HTTP/HTTPS router (TLS termination, path/host routing) directing external users to internal Services.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="s3">3. Deploying FastAPI to Kubernetes with manifests</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">10.3</span> Minimal Deployment + probes + resource limits</h3>
+        <div class="code-label"><span>YAML · FastAPI Kubernetes Deployment with probes &amp; resource bounds</span><span>preview</span></div>
+        <pre><code>apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ai-api }
+spec:
+  replicas: 2
+  template:
+    spec:
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: api
+          image: ghcr.io/org/ai-api:1.4.2
+          ports: [{ containerPort: 8000 }]
+          resources:
+            requests: { cpu: "250m", memory: "256Mi" }
+            limits:   { cpu: "1000m", memory: "512Mi" }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 15</code></pre>
+      </div>
+
+      <h2 id="s4">4. Readiness, liveness, startup probes &amp; resource limits</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">10.4</span> Never fail liveness because a downstream DB blinked</h3>
+        <ul>
+          <li><strong><code>startupProbe</code>:</strong> protects slow-booting apps (e.g., loading a 2 GB local embedding model) until ready, holding off liveness checks so Kubernetes doesn't kill the Pod mid-load.</li>
+          <li><strong><code>readinessProbe</code> (<code>/ready</code>):</strong> removes the Pod from the Service load balancer without restarting it—great when warming caches or losing DB connectivity temporarily.</li>
+          <li><strong><code>livenessProbe</code> (<code>/health</code>):</strong> restarts the container if deadlocked. <strong>Anti-pattern:</strong> querying Postgres inside <code>livenessProbe</code> causes a cluster-wide restart storm if Postgres hiccups for 5 seconds!</li>
+          <li><strong><code>requests</code> vs. <code>limits</code>:</strong> <code>requests</code> reserve node capacity; exceeding memory <code>limits</code> triggers an immediate kernel <code>OOMKilled</code> crash, while exceeding CPU <code>limits</code> throttles latency.</li>
+        </ul>
+      </div>
+
+      <h2 id="s5">5. Understanding when a service mesh is actually needed</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">10.5</span> Istio / Linkerd carry real sidecar overhead</h3>
+        <p>A service mesh injects Envoy/proxy sidecars beside every Pod to handle mTLS, traffic shifting, and retries across dozens of services. For 1–5 backend services, a managed load balancer + normal TLS + your FastAPI client retries are far simpler and avoid extra sidecar CPU/memory taxes and steep operational debugging.</p>
+      </div>
+
+      <h2 id="s6">6. Monolith vs. microservices trade-offs</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">10.6</span> Split by real scaling bottlenecks, not org chart hype</h3>
+        <div class="example-strip">
+          <div><strong>Keep a modular monolith when:</strong> 1–15 engineers, shared DB schemas, rapid product iteration, latency-sensitive internal orchestration.</div>
+          <div class="bad"><strong>Extract a separate service only when:</strong> isolated GPU hardware needs (local vLLM/OCR workers), independent deploy cadence for 30+ engineers, or strict security/compliance boundaries.</div>
+        </div>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “Default to a modular FastAPI monolith behind Docker and a single managed platform; extract separate workers or Kubernetes microservices only when distinct GPU scaling, team autonomy, or fault-isolation needs outweigh distributed complexity.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/05_asyncio_internals_and_k8s_optional.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 5</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. When would you argue against splitting a FastAPI monolith into microservices? Give the concrete trade-offs.<span class="qmeta">System design round</span></summary>
+        <div class="answer">
+          <p>For small-to-medium teams or early AI products, splitting creates distributed-system taxes without payoff: network serialization latency instead of function calls, harder cross-service transactions, duplicated observability/auth plumbing, and multi-repo deployment lockstep. Keep a modular monolith with clear internal package boundaries, and peel off only genuinely distinct workloads (such as heavy async ingestion or GPU model inference workers).</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. What is the critical difference between readinessProbe and livenessProbe?</summary>
+        <div class="answer">
+          <p><code>readinessProbe</code> controls whether traffic is routed to the Pod; <code>livenessProbe</code> controls whether Kubelet restarts the container. Checking external DB health inside <code>livenessProbe</code> is an anti-pattern because a brief DB outage restarts every healthy API Pod at once.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Rule:</strong> modular monolith + Docker first; K8s/microservices when scaling demands it.</li>
+          <li><strong>Probes:</strong> <code>startup</code> (boot), <code>readiness</code> (traffic), <code>liveness</code> (process alive only).</li>
+          <li><strong>Mesh:</strong> skip Istio/Linkerd until dozens of services truly need automated mTLS/L7 mesh control.</li>
+        </ul>
+      </div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.10 Microservices and Kubernetes at this stage (skip for now)</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

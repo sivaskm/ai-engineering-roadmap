@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.1 Python + FastAPI Typed Endpoints | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="01">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.1</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Python + FastAPI typed endpoints</h1>
+      <p class="lede">FastAPI turns Python type annotations into automatic request parsing, response filtering, and OpenAPI docs in one place. Understanding how type hints, dependencies, lifespan, and concurrency work together keeps your LLM service fast and maintainable as it grows.</p>
+      <div class="meta-row">
+        <span class="badge score-5">Importance 5/5 · must-have</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> Python type hints &amp; generics → CRUD parameters → request/response models &amp; OpenAPI → <code>Depends</code> &amp; <code>lifespan</code> → modular layout &amp; sync vs. async.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Type hints, generics &amp; TypedDict</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>CRUD path, query &amp; body</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>Typed request &amp; response models</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Depends &amp; lifespan</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>OpenAPI schema validation</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Modular folder architecture</a>
+          <a class="syllabus-jump" href="#s7"><span class="jump-num">7</span>Sync vs. async under load</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Type hints, generics &amp; TypedDict patterns</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.1</span> Why types do double duty in Python backends</h3>
+        <p>In ordinary Python scripts, type annotations only help your IDE and static checkers like <code>mypy</code> or <code>pyright</code>. Inside FastAPI, Python inspects those annotations at runtime to validate incoming HTTP bytes, serialize outgoing JSON, and build interactive API docs automatically.</p>
+        <ul>
+          <li><strong><code>TypedDict</code> (structural dict typing):</strong> zero runtime overhead; ideal for internal dict shapes like chat message dicts (<code>{"role": str, "content": str}</code>) before sending to an LLM SDK. Does <em>not</em> validate values at runtime by itself.</li>
+          <li><strong><code>Generic[T]</code> (reusable response envelopes):</strong> wrap paginated results or standard API envelopes once (<code>Page[TicketSummary]</code>, <code>ApiResult[Answer]</code>) without duplicating models.</li>
+          <li><strong><code>Annotated[T, Meta]</code> (modern Python 3.9+ standard):</strong> attaches FastAPI metadata (like <code>Query(...)</code> or <code>Depends(...)</code>) right onto the type alias so business functions stay reusable outside HTTP routes.</li>
+        </ul>
+
+        <div class="code-label"><span>Python · TypedDict + Generic response wrapper</span><span>step 1</span></div>
+        <pre><code>from typing import Generic, Literal, TypedDict, TypeVar
+from pydantic import BaseModel
+
+T = TypeVar("T")
+
+class ChatTurn(TypedDict):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+class ApiResponse(BaseModel, Generic[T]):
+    request_id: str
+    data: T</code></pre>
+      </div>
+
+      <h2 id="s2">2. Building a CRUD FastAPI app with path, query &amp; body params</h2>
+
+      <div class="concept-diagram" role="img" aria-label="HTTP request splitting into path parameters, query parameters, and JSON body parsed by FastAPI before calling your route handler.">
+        <span class="concept-label">How FastAPI routes extract parameters</span>
+        <div class="flow-row">
+          <div class="flow-box"><strong>1. Path param</strong><span><code>/prompts/{prompt_id}</code><br>Identifies one resource</span></div>
+          <div class="flow-arrow" aria-hidden="true">+</div>
+          <div class="flow-box"><strong>2. Query param</strong><span><code>?limit=20&amp;active=true</code><br>Filters, sorting, pagination</span></div>
+          <div class="flow-arrow" aria-hidden="true">+</div>
+          <div class="flow-box"><strong>3. JSON Body</strong><span>Pydantic <code>BaseModel</code><br>Structured payload to create/update</span></div>
+        </div>
+      </div>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.2</span> Clean REST parameter conventions</h3>
+        <p>FastAPI decides where each parameter comes from by matching names and types:</p>
+        <ul>
+          <li>If the parameter name appears in <code>{braces}</code> in the route path, FastAPI reads it from the <strong>URL path</strong>.</li>
+          <li>If it is a scalar type (<code>int</code>, <code>str</code>, <code>bool</code>) not in the path, FastAPI reads it from the <strong>query string</strong>.</li>
+          <li>If its type is a Pydantic <code>BaseModel</code>, FastAPI parses the <strong>JSON request body</strong>.</li>
+        </ul>
+
+        <div class="code-label"><span>Python · Minimal CRUD endpoints with path, query, and body</span><span>step 2</span></div>
+        <pre><code>from typing import Annotated
+from fastapi import FastAPI, HTTPException, Query, status
+from pydantic import BaseModel
+
+app = FastAPI(title="Prompt Registry API")
+STORE: dict[str, dict] = {}
+
+class PromptIn(BaseModel):
+    name: str
+    template: str
+
+@app.post("/prompts/{prompt_id}", status_code=status.HTTP_201_CREATED)
+def create_prompt(prompt_id: str, payload: PromptIn):
+    STORE[prompt_id] = payload.model_dump()
+    return {"id": prompt_id, **STORE[prompt_id]}
+
+@app.get("/prompts")
+def list_prompts(limit: Annotated[int, Query(ge=1, le=100)] = 20):
+    items = [{"id": k, **v} for k, v in list(STORE.items())[:limit]]
+    return {"items": items, "count": len(items)}
+
+@app.delete("/prompts/{prompt_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_prompt(prompt_id: str):
+    if prompt_id not in STORE:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    del STORE[prompt_id]</code></pre>
+      </div>
+
+      <h2 id="s3">3. Typed request &amp; response models on every endpoint</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.3</span> Never return raw database rows or dict blobs</h3>
+        <p>Defining an explicit <code>response_model</code> (or return-type annotation <code>-&gt; UserOut</code>) gives you two critical guarantees:</p>
+        <ul>
+          <li><strong>Accidental secret protection:</strong> if a database object has <code>hashed_api_key</code> or <code>internal_cost_cents</code>, FastAPI strips any fields not declared on <code>UserOut</code> before sending JSON.</li>
+          <li><strong>Contract stability:</strong> clients and frontend SDK generators see exact response types in OpenAPI instead of an untyped <code>object</code>.</li>
+        </ul>
+
+        <div class="example-strip">
+          <div><strong>Safe response boundary:</strong> return <code>response_model=PromptOut</code> (or <code>-&gt; PromptOut</code>) so internal DB metadata never escapes over HTTP.</div>
+          <div class="bad"><strong>Risky shortcut:</strong> returning <code>return db_row</code> or <code>dict</code> directly—one schema column added later silently leaks internal fields to users.</div>
+        </div>
+      </div>
+
+      <h2 id="s4">4. Dependency injection (<code>Depends</code>) &amp; <code>lifespan</code></h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.4</span> Per-request wiring vs. app-wide shared resources</h3>
+        <p>Beginners often create a brand-new database engine or <code>httpx.AsyncClient</code> inside every endpoint function—or put globals at import time that crash unit tests. Separate them cleanly:</p>
+        <table>
+          <thead><tr><th>Mechanism</th><th>Lifetime</th><th>Use for</th></tr></thead>
+          <tbody>
+            <tr><td><strong><code>lifespan</code> context manager</strong></td><td>Starts once on boot; cleans up once on shutdown.</td><td>HTTP connection pools, Postgres <code>asyncpg</code> pools, embedding models loaded in RAM.</td></tr>
+            <tr><td><strong><code>Depends(...)</code></strong></td><td>Runs per request (cached within the same request by default).</td><td>Reading pooled clients from <code>request.app.state</code>, auth/tenant extraction, DB session per request, settings injection.</td></tr>
+          </tbody>
+        </table>
+
+        <div class="code-label"><span>Python · Lifespan pool + Depends injection</span><span>step 3</span></div>
+        <pre><code>from contextlib import asynccontextmanager
+from typing import Annotated
+import httpx
+from fastapi import Depends, FastAPI, Request
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    app.state.http = httpx.AsyncClient(timeout=10.0)
+    yield  # app serves traffic here
+    await app.state.http.aclose()
+
+app = FastAPI(lifespan=lifespan)
+
+def get_http(request: Request) -&gt; httpx.AsyncClient:
+    return request.app.state.http
+
+@app.get("/health/upstream")
+async def check_upstream(client: Annotated[httpx.AsyncClient, Depends(get_http)]):
+    return {"client_open": not client.is_closed}</code></pre>
+        <p class="small">Why this wins in tests: you can swap <code>app.dependency_overrides[get_http]</code> in 1 line during unit tests without patching globals.</p>
+      </div>
+
+      <h2 id="s5">5. Generating &amp; validating the OpenAPI schema</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.5</span> Treating OpenAPI as a build artifact, not just pretty docs</h3>
+        <p>At startup, FastAPI uses static reflection over your type hints, status codes, and docstrings to expose <code>/openapi.json</code> and Swagger UI at <code>/docs</code>.</p>
+        <ul>
+          <li><strong>Document errors &amp; examples:</strong> pass <code>responses={429: {"model": ErrorPayload}}</code> and <code>Field(examples=[...])</code> so consumers know error shapes too.</li>
+          <li><strong>Export and diff in CI:</strong> run <code>app.openapi()</code> in a quick CI script to detect accidental breaking changes (renamed fields or changed required params) before merging a PR.</li>
+          <li><strong>Disable public docs if internal:</strong> set <code>docs_url=None, redoc_url=None</code> when deploying sensitive internal admin APIs behind a gateway if required by security policy.</li>
+        </ul>
+      </div>
+
+      <h2 id="s6">6. Structuring routers, services &amp; config for growth</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.6</span> Keep HTTP glue thin and business logic testable</h3>
+        <p>Putting 400 lines of SQL, LLM calls, and prompt logic inside <code>main.py</code> makes testing painful. Split by layer using <code>APIRouter</code>:</p>
+        <div class="code-label"><span>Layout · Modular FastAPI monolith</span><span>architecture</span></div>
+        <pre><code>app/
+├── main.py          # FastAPI() creation, lifespan, exception handlers, router wiring
+├── config.py        # Pydantic BaseSettings (env vars, SecretStr)
+├── routers/
+│   └── chat.py      # APIRouter: HTTP parsing, status codes, Depends(...)
+├── schemas/
+│   └── chat.py      # Pydantic request/response models (wire contracts)
+└── services/
+    └── chat.py      # Pure Python/async business + LLM logic (easy to unit test)</code></pre>
+        <p class="gfg-key"><strong>Golden rule:</strong> functions inside <code>services/</code> should accept plain Python objects or Pydantic models—never FastAPI <code>Request</code> objects—so you can test them with plain <code>pytest</code> without spinning up HTTP.</p>
+      </div>
+
+      <h2 id="s7">7. Sync vs. async endpoints under load</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">1.7</span> Where FastAPI runs <code>def</code> vs. <code>async def</code></h3>
+        <p>FastAPI sits on Starlette and uses <strong>AnyIO</strong> under the hood to handle both styles safely—as long as you obey one rule:</p>
+        <table>
+          <thead><tr><th>Declaration</th><th>Where it runs</th><th>Best used for</th><th>Classic trap</th></tr></thead>
+          <tbody>
+            <tr><td><code>async def route():</code></td><td>Directly on the single-threaded <strong>event loop</strong>.</td><td>Non-blocking async I/O (<code>await httpx...</code>, <code>await asyncpg...</code>).</td><td>Calling blocking <code>requests.get()</code> or <code>time.sleep()</code> freezes the <em>entire</em> event loop for all users.</td></tr>
+            <tr><td><code>def route():</code></td><td>Offloaded to AnyIO's worker <strong>threadpool</strong> (default 40 threads).</td><td>Legacy blocking libraries (<code>requests</code>, <code>boto3</code>, sync SQL drivers).</td><td>Under 100 concurrent slow calls, all 40 threads fill up and extra requests queue (can tune limiter in <code>lifespan</code>, or switch to async I/O).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subtopic-card">
+        <h3>Must know before moving on</h3>
+        <ul class="checklist">
+          <li><code>TypedDict</code> checks dicts statically; Pydantic <code>BaseModel</code> validates bytes at runtime.</li>
+          <li>Explicit <code>response_model</code> prevents accidental data leaks from DB/internal dicts.</li>
+          <li>Put pools and loaded models in <code>lifespan</code>; inject per-request dependencies with <code>Depends</code>.</li>
+          <li><code>app.openapi()</code> is generated from type hints at startup—use it for CI schema checks.</li>
+          <li>Separate thin <code>routers/</code> from pure <code>services/</code> so business logic is easy to unit test.</li>
+          <li>Never call blocking I/O or <code>time.sleep</code> inside an <code>async def</code> handler.</li>
+        </ul>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “FastAPI converts type annotations into runtime validation, response filtering, and OpenAPI schemas. I keep shared pools in <code>lifespan</code>, inject dependencies via <code>Depends</code>, isolate business logic from HTTP routers, and match <code>async def</code> strictly with non-blocking I/O.”
+      </div>
+
+      <div class="callout blue">
+        <strong>Try it in Colab:</strong> Notebook 1 builds a typed FastAPI CRUD service with <code>Depends</code> + <code>lifespan</code>, checks its OpenAPI JSON, and pairs it with Pydantic v2 schemas.
+      </div>
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/01_fastapi_pydantic_foundations.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 1</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. In FastAPI, what is the practical difference between sync and async route handlers, and when does a sync def handler or blocking call cause trouble?<span class="qmeta">Common FAANG screen</span></summary>
+        <div class="answer">
+          <p><code>async def</code> routes run directly on the single-threaded event loop: great for high concurrency when every I/O call uses <code>await</code> (<code>httpx</code>, <code>asyncpg</code>), but catastrophic if you call blocking code like <code>requests.get</code> or <code>time.sleep</code>, because that stalls every concurrent request. Plain <code>def</code> routes run in AnyIO's threadpool (40 threads by default), which keeps the event loop alive for blocking SDKs like <code>boto3</code>—until more than 40 slow requests run at once and exhaust the pool.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. How would you structure a growing FastAPI app — routers, dependencies, config, and typed response models — to stay maintainable?<span class="qmeta">Take-home round</span></summary>
+        <div class="answer">
+          <p>Organize into a modular monolith: <code>main.py</code> owns app instantiation, <code>lifespan</code> pools, and exception handlers; <code>routers/</code> holds thin <code>APIRouter</code> modules grouped by domain; <code>schemas/</code> defines explicit Pydantic request and <code>response_model</code> contracts; <code>services/</code> holds framework-free business and LLM logic; and <code>config.py</code> injects <code>BaseSettings</code> via <code>Depends</code> so tests can override config and external clients cleanly.</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>3. Why use Annotated[T, Depends(...)] and lifespan instead of module-level global clients?</summary>
+        <div class="answer">
+          <p>Module-level clients connect at import time, fail inside multi-worker reloads or different asyncio event loops, and don't close cleanly on shutdown. <code>lifespan</code> binds pools to the running event loop lifecycle, and <code>Depends</code> makes overriding them trivial with <code>app.dependency_overrides</code> in tests.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Hints:</strong> <code>TypedDict</code> = static dict shape; <code>BaseModel</code> = runtime validation; <code>Generic[T]</code> = reusable envelopes.</li>
+          <li><strong>Safety:</strong> always declare <code>response_model</code> or return annotation so extra internal fields are stripped.</li>
+          <li><strong>Lifecycle:</strong> pools in <code>lifespan</code>, per-request wiring in <code>Depends</code>.</li>
+          <li><strong>Concurrency:</strong> <code>async def</code> for <code>await</code> I/O; <code>def</code> for blocking libraries (beware the 40-thread pool ceiling).</li>
+        </ul>
+      </div>
+
+      <div class="callout warn"><strong>Common mistakes:</strong> using <code>requests.post()</code> inside <code>async def</code>, omitting <code>response_model</code> and leaking DB fields, opening a new <code>AsyncClient</code> on every request instead of using <code>lifespan</code>, and importing FastAPI <code>Request</code> inside service functions.</div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.1 Python + FastAPI typed endpoints</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>

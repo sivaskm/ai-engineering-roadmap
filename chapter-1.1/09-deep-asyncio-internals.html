@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1.1.9 Deep Asyncio &amp; Event-Loop Internals (Optional) | Backend Hardening</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/chapter.css">
+</head>
+<body data-page="09">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="topbar-left">
+      <a class="brand" href="index.html"><span class="brand-mark">1.1</span><span>Backend Hardening</span></a>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="../roadmap-app/index.html#/chapter/ch-1-1">Section 1.1</a><span>/</span><span>1.1.9</span></nav>
+    </div>
+    <div class="topbar-right">
+      <button class="menu-btn" id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">Topics</button>
+    </div>
+  </header>
+  <div class="overlay" id="overlay"></div>
+  <div class="layout">
+    <aside class="sidebar" id="sidebar" aria-label="Chapter topics"></aside>
+    <main id="main" class="content">
+      <h1>Deep asyncio / event-loop internals <span class="small">(optional)</span></h1>
+      <p class="lede">Most days, <code>async def</code> + <code>await</code> just works. But when a FastAPI server stalls mysteriously only under load—or tasks silently cancel without cleanup—knowing how the event loop schedules tasks, handles blocking calls, and interacts with the GIL saves hours of debugging.</p>
+      <div class="meta-row">
+        <span class="badge score-2">Importance 2/5 · optional</span>
+      </div>
+
+      <p class="small"><strong>How this builds:</strong> event loop &amp; awaitables → spotting blocking calls → <code>gather</code> vs. <code>TaskGroup</code> vs. <code>to_thread</code> → starvation, deadlocks &amp; cancellation → GIL / free-threading → debug profiling.</p>
+
+      <div class="syllabus-map">
+        <p class="syllabus-map-title">Syllabus coverage</p>
+        <div class="syllabus-pills">
+          <a class="syllabus-jump" href="#s1"><span class="jump-num">1</span>Event loop, tasks &amp; awaitables</a>
+          <a class="syllabus-jump" href="#s2"><span class="jump-num">2</span>Blocking calls that stall the loop</a>
+          <a class="syllabus-jump" href="#s3"><span class="jump-num">3</span>gather, TaskGroup &amp; to_thread</a>
+          <a class="syllabus-jump" href="#s4"><span class="jump-num">4</span>Starvation, deadlocks &amp; cancel</a>
+          <a class="syllabus-jump" href="#s5"><span class="jump-num">5</span>GIL &amp; CPU-bound LLM work</a>
+          <a class="syllabus-jump" href="#s6"><span class="jump-num">6</span>Asyncio debug profiling</a>
+          <a class="syllabus-jump" href="#qa"><span class="jump-num">?</span>Interview practice</a>
+        </div>
+      </div>
+
+      <h2 id="s1">1. Event loop, tasks &amp; awaitables</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">9.1</span> Cooperative multitasking—nothing switches without <code>await</code></h3>
+        <ul>
+          <li><strong>Awaitable:</strong> anything usable with <code>await</code>—coroutines (<code>async def</code>), <code>asyncio.Task</code> objects, and low-level <code>Future</code>s.</li>
+          <li><strong>Cooperative scheduling:</strong> unlike OS threads that preempt you mid-line, an asyncio event loop runs <strong>one coroutine at a time</strong> until that coroutine hits an <code>await</code> backed by I/O or <code>sleep(0)</code>.</li>
+        </ul>
+      </div>
+
+      <h2 id="s2">2. Recognizing blocking calls that stall the loop</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">9.2</span> What silently freezes all concurrent users</h3>
+        <div class="example-strip">
+          <div><strong>Safe async wait:</strong> <code>await asyncio.sleep(1)</code>, <code>await httpx_client.post(...)</code>, <code>await asyncpg_conn.fetch(...)</code>.</div>
+          <div class="bad"><strong>Silent event-loop blockers:</strong> <code>time.sleep()</code>, <code>requests.get()</code>, sync SQLAlchemy/<code>psycopg</code>, <code>boto3</code>, or parsing a 50 MB JSON string synchronously inside <code>async def</code>.</div>
+        </div>
+      </div>
+
+      <h2 id="s3">3. Using <code>gather</code>, <code>create_task</code>, <code>TaskGroup</code> &amp; <code>to_thread</code> correctly</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">9.3</span> Structured concurrency beats fire-and-forget</h3>
+        <table>
+          <thead><tr><th>Primitive</th><th>Behavior on error</th><th>When to use</th></tr></thead>
+          <tbody>
+            <tr><td><strong><code>asyncio.TaskGroup()</code> (Python 3.11+)</strong></td><td>Automatically cancels sibling tasks if one fails and raises an <code>ExceptionGroup</code>.</td><td><strong>Default choice</strong> for parallel tool/retrieval fan-out where all parts belong to one request.</td></tr>
+            <tr><td><strong><code>asyncio.gather()</code></strong></td><td>Does <em>not</em> cancel sibling tasks cleanly on failure; legacy error semantics.</td><td>Only when passing <code>return_exceptions=True</code> explicitly to collect partial successes.</td></tr>
+            <tr><td><strong><code>asyncio.to_thread(fn)</code></strong></td><td>Runs a sync blocking function in the worker threadpool so the loop stays responsive.</td><td>Wrapping unavoidable blocking I/O (e.g., <code>boto3</code>, local disk read, legacy PDF parser).</td></tr>
+            <tr><td><strong><code>asyncio.create_task()</code></strong></td><td>Schedules background execution; hold a strong reference or GC can destroy it mid-run!</td><td>Only inside a lifecycle manager (`TaskGroup` or tracked set).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="s4">4. Debugging starvation, deadlocks &amp; cancellation</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">9.4</span> Common async failure modes</h3>
+        <ul>
+          <li><strong>Task starvation:</strong> an infinite tight CPU loop without an <code>await</code> prevents heartbeats and other requests from ever running.</li>
+          <li><strong>Lock deadlocks:</strong> Task A acquires <code>async with lock:</code> and awaits another coroutine that also waits on the same non-reentrant <code>asyncio.Lock</code>.</li>
+          <li><strong>Lost background tasks:</strong> calling <code>asyncio.create_task(log_usage())</code> without saving the returned task object allows Python's garbage collector to cancel/delete the task randomly before completion.</li>
+        </ul>
+      </div>
+
+      <h2 id="s5">5. Explaining GIL impact on CPU-bound LLM work</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">9.5</span> Why threads help I/O—and what changed in Python 3.13/3.14</h3>
+        <ul>
+          <li><strong>Standard GIL Python (3.11/3.12):</strong> only one thread executes Python bytecode at a time. Calling <code>asyncio.to_thread(heavy_tokenizer_or_json)</code> keeps the event loop from dropping sockets, <em>but</em> CPU-heavy Python code still competes for the GIL. Offload heavy CPU work to a <code>ProcessPoolExecutor</code>, C/Rust extensions (<code>tiktoken</code>, <code>pydantic-core</code> release the GIL), or a worker queue.</li>
+          <li><strong>Free-threaded Python (3.13 experimental / 3.14 first-class <code>asyncio</code> thread safety):</strong> builds with <code>--disable-gil</code> (e.g. <code>python3.14t</code>) let <code>TaskGroup</code> + <code>asyncio.to_thread</code> scale pure-Python CPU tasks across multiple cores without GIL contention.</li>
+        </ul>
+      </div>
+
+      <h2 id="s6">6. Profiling loop latency with <code>asyncio</code> debug mode</h2>
+
+      <div class="subtopic-card">
+        <h3><span class="sub-num">9.6</span> Catching 100ms+ blocking culprits automatically</h3>
+        <p>Start dev/staging with <strong><code>PYTHONASYNCIODEBUG=1</code></strong> (or <code>asyncio.run(main(), debug=True)</code>). Whenever a coroutine holds the event loop without yielding for longer than <code>loop.slow_callback_duration</code> (default 100ms), Python logs the exact file, function, and duration—and warns about un-awaited coroutines or leaked tasks. Python 3.14 also adds <code>python -m asyncio ps &lt;PID&gt;</code> and <code>pstree &lt;PID&gt;</code> to inspect live async tasks directly from the CLI!</p>
+      </div>
+
+      <div class="callout">
+        <strong>Interview one-liner:</strong> “An asyncio loop only switches at <code>await</code>. When endpoints hang under load, I enable <code>PYTHONASYNCIODEBUG=1</code> (or measure loop lag) to catch blocking calls inside <code>async def</code>, move unavoidable sync I/O to <code>asyncio.to_thread</code>, prefer <code>TaskGroup</code> for cancellation safety, and isolate CPU-heavy work into separate processes or workers.”
+      </div>
+
+      <div class="btn-row">
+        <a class="colab-btn" href="https://colab.research.google.com/github/sivaskm/ai-engineering-roadmap/blob/main/chapter-1.1/colabs/05_asyncio_internals_and_k8s_optional.ipynb" target="_blank" rel="noopener">Open in Colab: Notebook 5</a>
+      </div>
+
+      <h2 id="qa">Interview practice</h2>
+      <details class="qa">
+        <summary>1. An async endpoint hangs only under load. Which blocking calls would you hunt for, and how would you pinpoint the culprit?<span class="qmeta">Reported at Startup</span></summary>
+        <div class="answer">
+          <p>Look for synchronous calls hidden inside <code>async def</code> routes or dependencies: <code>requests</code>, <code>urllib</code>, sync SQLAlchemy/<code>psycopg</code>, <code>boto3</code>, <code>time.sleep()</code>, disk reads, or heavy CPU loops (large PDF extraction/JSON parsing). To pinpoint them, run with <code>PYTHONASYNCIODEBUG=1</code> (logs slow callbacks &gt;100ms), run a tiny periodic loop-lag monitor task measuring wake-up drift, or sample stack traces with <code>py-spy</code> (or Python 3.14 <code>python -m asyncio pstree</code>).</p>
+        </div>
+      </details>
+      <details class="qa">
+        <summary>2. Why prefer asyncio.TaskGroup over asyncio.gather?</summary>
+        <div class="answer">
+          <p><code>TaskGroup</code> enforces structured concurrency: all spawned tasks finish or get canceled before leaving the <code>async with</code> block, and if one raises, the remaining sibling tasks are automatically canceled instead of leaking orphaned background work.</p>
+        </div>
+      </details>
+
+      <div class="quiz">
+        <h3>Quick revision</h3>
+        <ul>
+          <li><strong>Switch point:</strong> cooperative loop switches only at <code>await</code>.</li>
+          <li><strong>Blockers:</strong> sync I/O → <code>to_thread</code>; pure CPU → <code>ProcessPoolExecutor</code> (or free-threaded 3.14).</li>
+          <li><strong>Debug:</strong> <code>PYTHONASYNCIODEBUG=1</code> highlights callbacks exceeding 100ms.</li>
+        </ul>
+      </div>
+
+      <div id="prevnext" class="prevnext"></div>
+    </main>
+  </div>
+  <footer class="footer">Chapter 1.1 · 1.1.9 Deep asyncio / event-loop internals (optional)</footer>
+  <script src="../shared/site-core.js"></script>
+  <script src="../shared/highlighter.js"></script>
+  <script src="../shared/chapter-nav.js"></script>
+  <script src="nav.js"></script>
+</body>
+</html>
